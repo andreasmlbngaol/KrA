@@ -1,5 +1,6 @@
 package id.andreasmlbngaol.kra.agent.domain.model
 
+import kotlinx.serialization.Serializable
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -16,7 +17,24 @@ data class EvaluationCase(
     val expectedTools: List<String> = emptyList(),
     val expectedCourseCodes: List<String> = emptyList(),
     val active: Boolean = true,
-    val createdAt: Instant = Instant.EPOCH
+    val createdAt: Instant = Instant.EPOCH,
+    val expectedInstance: ExpectedInstance? = null,
+    val scriptedTurns: List<String> = emptyList(),
+    val hiddenConstraints: List<String> = emptyList()
+)
+
+/**
+ * Ground truth for one `solveKrs` invocation: the arguments the agent should pass.
+ * Every field is nullable; only the non-null fields are scored (see [InstanceAccuracy]).
+ */
+@Serializable
+data class ExpectedInstance(
+    val requiredCodes: List<String>? = null,
+    val excludedCodes: List<String>? = null,
+    val targetSks: Int? = null,
+    val mbkmMode: Boolean? = null,
+    val kom: String? = null,
+    val interestProvided: Boolean? = null
 )
 
 /**
@@ -76,17 +94,39 @@ data class EvaluationRunResult(
     val f1: Double,
     val solutionCorrect: Boolean,
     val expectedTools: List<String> = emptyList(),
-    val actualTools: List<String> = emptyList()
+    val actualTools: List<String> = emptyList(),
+    val argAccuracy: Double? = null,
+    val instanceAccuracy: Double? = null,
+    val overActivation: Int = 0,
+    val underActivation: Int = 0,
+    val draftValid: Boolean? = null,
+    val systemClaimed: Boolean = false,
+    val validatorIssues: Int = 0,
+    val acquisitionScore: Double? = null,
+    val questionsAsked: Int = 0,
+    val durationMs: Long? = null,
+    val llmCalls: Int? = null,
+    val toolCalls: Int? = null,
+    val totalTokens: Long? = null
 )
 
-/** Aggregate of every recorded evaluation run. */
+/** Aggregate of every recorded evaluation run. New aggregates ignore nulls per column. */
 data class EvaluationSummary(
     val totalRuns: Long,
     val correctRuns: Long,
     val solutionAccuracy: Double,
     val avgPrecision: Double,
     val avgRecall: Double,
-    val avgF1: Double
+    val avgF1: Double,
+    val argAccuracyAvg: Double? = null,
+    val instanceAccuracyAvg: Double? = null,
+    val falseFeasibleRate: Double? = null,
+    val acquisitionAvg: Double? = null,
+    val tokenAvg: Double? = null,
+    val tokenStddev: Double? = null,
+    val callAvg: Double? = null,
+    val callStddev: Double? = null,
+    val durationAvgMs: Double? = null
 )
 
 /** Questionnaire instrument. */
@@ -108,7 +148,28 @@ data class EvaluationRunRecord(
     val solutionCorrect: Boolean,
     val expectedTools: List<String>,
     val actualTools: List<String>,
-    val notes: String?
+    val notes: String?,
+    val argAccuracy: Double? = null,
+    val instanceAccuracy: Double? = null,
+    val overActivation: Int = 0,
+    val underActivation: Int = 0,
+    val draftValid: Boolean? = null,
+    val systemClaimed: Boolean = false,
+    val validatorIssues: Int = 0,
+    val acquisitionScore: Double? = null,
+    val questionsAsked: Int = 0,
+    val durationMs: Long? = null,
+    val llmCalls: Int? = null,
+    val toolCalls: Int? = null,
+    val totalTokens: Long? = null
+)
+
+/** Token/call/duration counters of one chat turn, copied from `chat_history`. */
+data class ChatMetrics(
+    val llmCalls: Int,
+    val toolCalls: Int,
+    val totalTokens: Long,
+    val durationMs: Long
 )
 
 /** Aggregate of one questionnaire instrument. */

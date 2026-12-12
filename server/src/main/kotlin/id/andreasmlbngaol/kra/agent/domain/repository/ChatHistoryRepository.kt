@@ -2,6 +2,15 @@ package id.andreasmlbngaol.kra.agent.domain.repository
 
 import id.andreasmlbngaol.kra.agent.domain.model.ChatLogEntry
 import id.andreasmlbngaol.kra.agent.domain.model.TurnMetrics
+import java.time.Instant
+
+/** One persisted chat turn, as needed to restore a session's conversation. */
+data class ChatHistoryTurn(
+    val request: String,
+    val response: String,
+    val ts: Instant,
+    val status: String
+)
 
 /**
  * Storage for full agent chat turns (observability): every request/response pair,
@@ -33,4 +42,7 @@ interface ChatHistoryRepository {
 
     /** Returns the most recent [limit] turns across all users, newest first. */
     fun queryRecent(limit: Int): List<ChatLogEntry>
+
+    /** Returns the most recent [limit] turns of one session owned by [nim], oldest first. */
+    fun listBySession(nim: String, sessionId: String, limit: Int): List<ChatHistoryTurn>
 }

@@ -56,6 +56,56 @@ object EvaluationMetrics {
         return ToolScores(precision, recall, f1)
     }
 
+    /**
+     * Name-only precision/recall/F1 over the distinct tool names. A call with the right name
+     * but wrong arguments still counts here; that gap is what [argAccuracy] measures.
+     * Degenerate rules mirror [toolScores].
+     */
+    fun nameOnlyScores(
+        expected: Collection<ToolCallExpectation>,
+        actual: Collection<RecordedToolCall>
+    ): ToolScores {
+        val expectedNames = expected.map { it.tool.lowercase() }.toSet()
+        val actualNames = actual.map { it.tool.lowercase() }.toSet()
+        val hits = (expectedNames intersect actualNames).size
+
+        val precision = when {
+            actualNames.isEmpty() -> if (expectedNames.isEmpty()) 1.0 else 0.0
+            else -> hits.toDouble() / actualNames.size
+        }
+        val recall = if (expectedNames.isEmpty()) 1.0 else hits.toDouble() / expectedNames.size
+        val f1 = if (precision + recall == 0.0) 0.0 else 2 * precision * recall / (precision + recall)
+
+        return ToolScores(precision, recall, f1)
+    }
+
+    /**
+     * Share of distinct expectations matched with all declared arguments correct. Each actual
+     * call can satisfy at most one expectation, most-specific first (as in [toolScores]).
+     * An empty expectation scores 1.0.
+     */
+    fun argAccuracy(
+        expected: Collection<ToolCallExpectation>,
+        actual: Collection<RecordedToolCall>
+    ): Double {
+        val expectedCalls = expected.distinct().sortedByDescending { it.specificity }
+        if (expectedCalls.isEmpty()) return 1.0
+        val actualCalls = actual.distinct()
+
+        val used = BooleanArray(actualCalls.size)
+        var hits = 0
+        for (expectation in expectedCalls) {
+            val index = actualCalls.indices.firstOrNull { i ->
+                !used[i] && matches(expectation, actualCalls[i])
+            }
+            if (index != null) {
+                used[index] = true
+                hits++
+            }
+        }
+        return hits.toDouble() / expectedCalls.size
+    }
+
     private fun matches(expectation: ToolCallExpectation, call: RecordedToolCall): Boolean {
         if (!expectation.tool.equals(call.tool, ignoreCase = true)) return false
         return expectation.arguments.all { (key, value) ->

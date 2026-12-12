@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { streamChatMessage } from "../api/chat";
+import { fetchChatSessionHistory, streamChatMessage } from "../api/chat";
 import { ChatMessage } from "../components/ChatMessage";
 import type { ChatMessageItem } from "../types/ui";
 import { createId } from "../utils/id";
@@ -19,6 +19,20 @@ const WELCOME: ChatMessageItem = {
     "Halo, aku **KRS Agent** untuk mahasiswa Ilmu Komputer USU.\n\nKlik tombol **“Bantu Isi KRS Semester Ini”** di bawah untuk langsung mulai, atau ketik sendiri kebutuhanmu kapan saja.",
 };
 
+// Kunci localStorage sesi chat, terpisah per NIM bila NIM tersedia dari sesi login.
+function sessionKey(nim: string | null): string {
+  return nim ? `kra-chat-session:${nim}` : "kra-chat-session";
+}
+
+// Muat sessionId tersimpan, atau buat dan simpan yang baru bila belum ada.
+function loadSessionId(nim: string | null): string {
+  const saved = localStorage.getItem(sessionKey(nim));
+  if (saved) return saved;
+  const fresh = createId();
+  localStorage.setItem(sessionKey(nim), fresh);
+  return fresh;
+}
+
 interface ChatPageProps {
   /** True saat animasi tutup sedang berjalan (memicu animasi mengecil). */
   closing: boolean;
@@ -29,7 +43,7 @@ interface ChatPageProps {
 export function ChatPage({ closing, onClose }: ChatPageProps) {
   const { nim } = useAuth();
   const navigate = useNavigate();
-  const [sessionId] = useState(() => createId());
+  const [sessionId, setSessionId] = useState(() => loadSessionId(nim));
   const [messages, setMessages] = useState<ChatMessageItem[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -73,6 +87,37 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
     if (!stickToBottomRef.current) return;
     scrollToBottom();
   }, [messages, sending, draftSaved]);
+
+  // Muat histori sesi tersimpan dari DB saat mount (dan saat sesi berganti).
+  // Tiap turn dipetakan menjadi pesan user lalu assistant; status "error"
+  // dari server ditandai sebagai pesan error. Histori kosong tidak mengubah
+  // tampilan, jadi pesan sambutan tetap muncul untuk sesi baru.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const turns = await fetchChatSessionHistory(sessionId);
+        if (cancelled || turns.length === 0) return;
+        const restored: ChatMessageItem[] = turns.flatMap((turn, i) => [
+          { id: `hist-${i}-u`, role: "user" as const, content: turn.request },
+          {
+            id: `hist-${i}-a`,
+            role: "assistant" as const,
+            content: turn.response,
+            isError: turn.status === "error",
+          },
+        ]);
+        // Hanya ganti tampilan bila pengguna belum mengirim pesan pada sesi
+        // yang sedang tampil (histori yang datang terlambat tidak menimpa).
+        setMessages((prev) => (prev.length > 1 ? prev : restored));
+      } catch {
+        // Tanpa histori pun chat tetap bisa dipakai sesi baru.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   // Shortcut: tekan "/" untuk langsung fokus ke input chat (jika belum sedang mengetik).
   useEffect(() => {
@@ -161,6 +206,18 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
     });
   };
 
+  // Mulai sesi chat baru: sessionId baru disimpan, tampilan dikosongkan.
+  const startNewSession = () => {
+    if (sending) return;
+    const fresh = createId();
+    localStorage.setItem(sessionKey(nim), fresh);
+    setSessionId(fresh);
+    setMessages([WELCOME]);
+    setDraftSaved(false);
+    setInput("");
+    refocusInput();
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void sendMessage(input);
@@ -212,6 +269,27 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
             {nim && <span className="text-xs text-[#063f35]/70">NIM {nim}</span>}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={startNewSession}
+          disabled={sending}
+          title="Mulai sesi chat baru"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#063f35]/80 transition hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Sesi baru
+        </button>
       </header>
 
       <div

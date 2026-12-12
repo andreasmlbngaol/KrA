@@ -15,6 +15,15 @@ data class ChatRequest(
  * the server cannot emit an unknown event kind; the exact wire strings come from
  * [ChatStreamEventType]'s @SerialName.
  */
+/** One persisted turn of a chat session, returned by GET /api/agent/chat/history. */
+@Serializable
+data class ChatHistoryTurnDto(
+    val request: String,
+    val response: String,
+    val ts: String,
+    val status: String
+)
+
 @Serializable
 data class ChatStreamEvent(
     val type: ChatStreamEventType,

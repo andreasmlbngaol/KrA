@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { label: 'Beranda', to: '/dashboard', icon: sv(<><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /></>) },
   { label: 'Kelola KRS', to: '/kelola-krs', icon: sv(<><path d="M9 5h6l1 2h3v12H5V7h3z" /><path d="M9 12h6" /></>) },
   { label: 'Informasi KHS', to: '/khs', icon: sv(<><path d="M6 3h9l3 3v15H6z" /><path d="M9 12h6M9 16h6" /></>) },
+  { label: 'Survei', to: '/survei', icon: sv(<><path d="M9 5h6l1 2h3v12H5V7h3z" /><path d="m9 15 2 2 4-4" /></>) },
 ];
 
 interface PortalLayoutProps {

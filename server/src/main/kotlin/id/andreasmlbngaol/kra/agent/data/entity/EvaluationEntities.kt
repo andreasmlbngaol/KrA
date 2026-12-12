@@ -47,7 +47,16 @@ class EvaluationCaseEntity(
     var active: Boolean = true,
 
     @Column(name = "created_at", nullable = false)
-    var createdAt: Instant = Instant.EPOCH
+    var createdAt: Instant = Instant.EPOCH,
+
+    @Column(name = "expected_instance", columnDefinition = "text")
+    var expectedInstance: String? = null,
+
+    @Column(name = "scripted_turns", columnDefinition = "text")
+    var scriptedTurns: String? = null,
+
+    @Column(name = "hidden_constraints", columnDefinition = "text")
+    var hiddenConstraints: String? = null
 )
 
 /** One measured run against an [EvaluationCaseEntity]. */
@@ -86,7 +95,46 @@ class EvaluationRunEntity(
     var solutionCorrect: Boolean = false,
 
     @Column(name = "notes", columnDefinition = "text")
-    var notes: String? = null
+    var notes: String? = null,
+
+    @Column(name = "arg_accuracy", precision = 5, scale = 4)
+    var argAccuracy: BigDecimal? = null,
+
+    @Column(name = "instance_accuracy", precision = 5, scale = 4)
+    var instanceAccuracy: BigDecimal? = null,
+
+    @Column(name = "over_activation", nullable = false)
+    var overActivation: Int = 0,
+
+    @Column(name = "under_activation", nullable = false)
+    var underActivation: Int = 0,
+
+    @Column(name = "draft_valid")
+    var draftValid: Boolean? = null,
+
+    @Column(name = "system_claimed", nullable = false)
+    var systemClaimed: Boolean = false,
+
+    @Column(name = "validator_issues", nullable = false)
+    var validatorIssues: Int = 0,
+
+    @Column(name = "acquisition_score", precision = 5, scale = 4)
+    var acquisitionScore: BigDecimal? = null,
+
+    @Column(name = "questions_asked", nullable = false)
+    var questionsAsked: Int = 0,
+
+    @Column(name = "duration_ms")
+    var durationMs: Long? = null,
+
+    @Column(name = "llm_calls")
+    var llmCalls: Int? = null,
+
+    @Column(name = "tool_calls")
+    var toolCalls: Int? = null,
+
+    @Column(name = "total_tokens")
+    var totalTokens: Long? = null
 )
 
 /** One respondent's questionnaire. */

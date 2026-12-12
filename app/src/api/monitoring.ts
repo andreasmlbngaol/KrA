@@ -1,25 +1,25 @@
-import axios from 'axios';
-import { API_BASE_URL } from './http';
+import { http } from './http';
 import type {
   ChatHistoryResponse,
   CspStatsResponse,
   EvaluationCaseListResponse,
+  EvaluationCaseRequest,
   EvaluationRunListResponse,
   EvaluationSummary,
   SurveyResponseListResponse,
+  SurveySubmitRequest,
   SurveySummaryResponse,
   TokenUsageReport,
   ToolCallListResponse,
   ToolUsageResponse,
 } from '../types/api';
 
-// The monitoring views are internal and intentionally public, so they use a client
-// without the auth interceptors.
-const publicClient = axios.create({ baseURL: API_BASE_URL });
+// Monitoring dan evaluasi kini wajib login (backend menutup /api/**), jadi
+// semua panggilan memakai client terautentikasi `http` seperti halaman lain.
 
 /** Most recent chat turns across all users (newest first). */
 export async function fetchChatHistory(limit: number): Promise<ChatHistoryResponse> {
-  const { data } = await publicClient.get<ChatHistoryResponse>('/dashboard/chat-history', {
+  const { data } = await http.get<ChatHistoryResponse>('/dashboard/chat-history', {
     params: { limit },
   });
   return data;
@@ -27,7 +27,7 @@ export async function fetchChatHistory(limit: number): Promise<ChatHistoryRespon
 
 /** Per-minute token usage series plus aggregates for one range. */
 export async function fetchTokenUsage(range: string): Promise<TokenUsageReport> {
-  const { data } = await publicClient.get<TokenUsageReport>('/dashboard/token-usage', {
+  const { data } = await http.get<TokenUsageReport>('/dashboard/token-usage', {
     params: { range },
   });
   return data;
@@ -35,7 +35,7 @@ export async function fetchTokenUsage(range: string): Promise<TokenUsageReport> 
 
 /** Newest individual tool invocations. */
 export async function fetchToolCalls(limit: number): Promise<ToolCallListResponse> {
-  const { data } = await publicClient.get<ToolCallListResponse>('/dashboard/tool-calls', {
+  const { data } = await http.get<ToolCallListResponse>('/dashboard/tool-calls', {
     params: { limit },
   });
   return data;
@@ -43,44 +43,56 @@ export async function fetchToolCalls(limit: number): Promise<ToolCallListRespons
 
 /** Per-tool call counts, errors, and average duration. */
 export async function fetchToolUsage(): Promise<ToolUsageResponse> {
-  const { data } = await publicClient.get<ToolUsageResponse>('/dashboard/tool-usage');
+  const { data } = await http.get<ToolUsageResponse>('/dashboard/tool-usage');
   return data;
 }
 
 /** CSP solver aggregates plus the most recent solves. */
 export async function fetchCspStats(limit = 50): Promise<CspStatsResponse> {
-  const { data } = await publicClient.get<CspStatsResponse>('/dashboard/csp-stats', {
+  const { data } = await http.get<CspStatsResponse>('/dashboard/csp-stats', {
     params: { limit },
   });
   return data;
 }
 
 export async function fetchEvaluationSummary(): Promise<EvaluationSummary> {
-  const { data } = await publicClient.get<EvaluationSummary>('/evaluation/summary');
+  const { data } = await http.get<EvaluationSummary>('/evaluation/summary');
   return data;
 }
 
 export async function fetchEvaluationCases(): Promise<EvaluationCaseListResponse> {
-  const { data } = await publicClient.get<EvaluationCaseListResponse>('/evaluation/cases');
+  const { data } = await http.get<EvaluationCaseListResponse>('/evaluation/cases');
   return data;
 }
 
 export async function fetchEvaluationRuns(limit = 100): Promise<EvaluationRunListResponse> {
-  const { data } = await publicClient.get<EvaluationRunListResponse>('/evaluation/runs', {
+  const { data } = await http.get<EvaluationRunListResponse>('/evaluation/runs', {
     params: { limit },
   });
   return data;
 }
 
+export async function createEvaluationCase(body: EvaluationCaseRequest): Promise<void> {
+  await http.post('/evaluation/cases', body);
+}
+
+/** Jalankan skenario evaluasi secara on-demand sebanyak [repeat] kali (maks 5 di server). */
+export async function runEvaluationCase(code: string, repeat: number): Promise<void> {
+  await http.post(`/evaluation/cases/${encodeURIComponent(code)}/run`, { repeat });
+}
+
 export async function fetchSurveySummary(): Promise<SurveySummaryResponse> {
-  const { data } = await publicClient.get<SurveySummaryResponse>('/evaluation/survey/summary');
+  const { data } = await http.get<SurveySummaryResponse>('/evaluation/survey/summary');
   return data;
 }
 
 export async function fetchSurveyResponses(limit = 100): Promise<SurveyResponseListResponse> {
-  const { data } = await publicClient.get<SurveyResponseListResponse>(
-    '/evaluation/survey/responses',
-    { params: { limit } },
-  );
+  const { data } = await http.get<SurveyResponseListResponse>('/evaluation/survey/responses', {
+    params: { limit },
+  });
   return data;
+}
+
+export async function submitSurvey(body: SurveySubmitRequest): Promise<void> {
+  await http.post('/evaluation/survey', body);
 }

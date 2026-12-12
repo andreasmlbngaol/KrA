@@ -1,5 +1,6 @@
 package id.andreasmlbngaol.kra.agent.domain.repository
 
+import id.andreasmlbngaol.kra.agent.domain.model.ChatMetrics
 import id.andreasmlbngaol.kra.agent.domain.model.EvaluationCase
 import id.andreasmlbngaol.kra.agent.domain.model.EvaluationRunRecord
 import id.andreasmlbngaol.kra.agent.domain.model.EvaluationRunResult
@@ -22,6 +23,9 @@ interface EvaluationRepository {
 
     /** Tool calls (name and arguments) invoked in one chat turn, in order. */
     fun toolCallsForChat(chatId: String): List<RecordedToolCall>
+
+    /** Token/call/duration counters of one chat turn, or null when the row is unknown. */
+    fun chatMetricsForChat(chatId: String): ChatMetrics?
 
     fun recordRun(result: EvaluationRunResult, notes: String? = null)
 

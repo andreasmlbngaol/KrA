@@ -12,6 +12,8 @@ import { MonitoringOverviewPage } from './pages/MonitoringOverviewPage';
 import { ToolCallsPage } from './pages/ToolCallsPage';
 import { SolverPage } from './pages/SolverPage';
 import { EvaluationPage } from './pages/EvaluationPage';
+import { MonitoringGate } from './components/monitoring/MonitoringLayout';
+import { SurveyPage } from './pages/SurveyPage';
 import { GooeyToaster } from 'goey-toast';
 import 'goey-toast/styles.css';
 
@@ -45,13 +47,63 @@ export function App() {
               </ProtectedRoute>
             }
           />
-          {/* Public (no auth) - internal monitoring dashboards */}
-          <Route path="/monitoring" element={<MonitoringOverviewPage />} />
-          <Route path="/monitoring/chat" element={<ChatHistoryPage />} />
-          <Route path="/monitoring/token" element={<TokenUsagePage />} />
-          <Route path="/monitoring/tools" element={<ToolCallsPage />} />
-          <Route path="/monitoring/solver" element={<SolverPage />} />
-          <Route path="/monitoring/evaluation" element={<EvaluationPage />} />
+          <Route
+            path="/survei"
+            element={
+              <ProtectedRoute>
+                <SurveyPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* Monitoring internal, wajib login */}
+          <Route
+            path="/monitoring"
+            element={
+              <MonitoringGate>
+                <MonitoringOverviewPage />
+              </MonitoringGate>
+            }
+          />
+          <Route
+            path="/monitoring/chat"
+            element={
+              <MonitoringGate>
+                <ChatHistoryPage />
+              </MonitoringGate>
+            }
+          />
+          <Route
+            path="/monitoring/token"
+            element={
+              <MonitoringGate>
+                <TokenUsagePage />
+              </MonitoringGate>
+            }
+          />
+          <Route
+            path="/monitoring/tools"
+            element={
+              <MonitoringGate>
+                <ToolCallsPage />
+              </MonitoringGate>
+            }
+          />
+          <Route
+            path="/monitoring/solver"
+            element={
+              <MonitoringGate>
+                <SolverPage />
+              </MonitoringGate>
+            }
+          />
+          <Route
+            path="/monitoring/evaluation"
+            element={
+              <MonitoringGate>
+                <EvaluationPage />
+              </MonitoringGate>
+            }
+          />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
         <ChatLauncher />

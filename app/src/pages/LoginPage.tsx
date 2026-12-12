@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../auth/AuthContext';
 
@@ -96,6 +96,14 @@ export function LoginPage() {
           Saat ini password sama dengan NIM (mode pengembangan).
         </p>
       </form>
+      <div className="mt-4 text-center">
+        <Link
+          to="/monitoring"
+          className="text-xs font-medium text-neutral-500 underline-offset-2 transition hover:text-usu-dark hover:underline"
+        >
+          Monitoring peneliti
+        </Link>
+      </div>
     </div>
   );
 }

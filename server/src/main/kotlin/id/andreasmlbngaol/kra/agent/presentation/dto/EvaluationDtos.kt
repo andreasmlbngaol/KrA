@@ -1,5 +1,6 @@
 package id.andreasmlbngaol.kra.agent.presentation.dto
 
+import id.andreasmlbngaol.kra.agent.domain.model.ExpectedInstance
 import kotlinx.serialization.Serializable
 
 /** Ground-truth scenario submitted by the researcher. */
@@ -13,7 +14,10 @@ data class EvaluationCaseRequest(
     val expectedMinSks: Int? = null,
     val expectedMaxSks: Int? = null,
     val expectedTools: List<String> = emptyList(),
-    val expectedCourseCodes: List<String> = emptyList()
+    val expectedCourseCodes: List<String> = emptyList(),
+    val expectedInstance: ExpectedInstance? = null,
+    val scriptedTurns: List<String> = emptyList(),
+    val hiddenConstraints: List<String> = emptyList()
 )
 
 @Serializable
@@ -28,7 +32,10 @@ data class EvaluationCaseDto(
     val expectedTools: List<String>,
     val expectedCourseCodes: List<String>,
     val active: Boolean = true,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val expectedInstance: ExpectedInstance? = null,
+    val scriptedTurns: List<String> = emptyList(),
+    val hiddenConstraints: List<String> = emptyList()
 )
 
 @Serializable
@@ -43,14 +50,26 @@ data class EvaluationCaseSavedResponse(
     val code: String
 )
 
-/** Outcome of one turn, as observed by the researcher running the scenario. */
+/**
+ * Outcome of one turn, as observed by the researcher running the scenario.
+ * Without [chatId] the endpoint drives the case script itself ([repeat] repetitions);
+ * [feasible] and [totalSks] are then ignored.
+ */
 @Serializable
 data class EvaluationRunRequest(
     val chatId: String? = null,
-    val feasible: Boolean,
-    val totalSks: Int,
+    val feasible: Boolean? = null,
+    val totalSks: Int? = null,
+    val repeat: Int? = null,
     val courseCodes: List<String> = emptyList(),
-    val notes: String? = null
+    val notes: String? = null,
+    val systemClaimed: Boolean? = null,
+    val durationMs: Long? = null,
+    val llmCalls: Int? = null,
+    val toolCalls: Int? = null,
+    val totalTokens: Long? = null,
+    val questionsAsked: Int = 0,
+    val acquisitionScore: Double? = null
 )
 
 @Serializable
@@ -63,7 +82,27 @@ data class EvaluationRunResponse(
     val f1: Double,
     val solutionCorrect: Boolean,
     val expectedTools: List<String>,
-    val actualTools: List<String>
+    val actualTools: List<String>,
+    val argAccuracy: Double? = null,
+    val instanceAccuracy: Double? = null,
+    val overActivation: Int = 0,
+    val underActivation: Int = 0,
+    val draftValid: Boolean? = null,
+    val systemClaimed: Boolean = false,
+    val validatorIssues: Int = 0,
+    val acquisitionScore: Double? = null,
+    val questionsAsked: Int = 0,
+    val durationMs: Long? = null,
+    val llmCalls: Int? = null,
+    val toolCalls: Int? = null,
+    val totalTokens: Long? = null
+)
+
+/** Result of a driven run: one entry per repetition of the case script. */
+@Serializable
+data class EvaluationRunBatchResponse(
+    val count: Int,
+    val runs: List<EvaluationRunResponse>
 )
 
 @Serializable
@@ -73,7 +112,16 @@ data class EvaluationSummaryResponse(
     val solutionAccuracy: Double,
     val avgPrecision: Double,
     val avgRecall: Double,
-    val avgF1: Double
+    val avgF1: Double,
+    val argAccuracyAvg: Double? = null,
+    val instanceAccuracyAvg: Double? = null,
+    val falseFeasibleRate: Double? = null,
+    val acquisitionAvg: Double? = null,
+    val tokenAvg: Double? = null,
+    val tokenStddev: Double? = null,
+    val callAvg: Double? = null,
+    val callStddev: Double? = null,
+    val durationAvgMs: Double? = null
 )
 
 /** One stored evaluation run, with the tools expected by the case and actually used. */
@@ -90,7 +138,20 @@ data class EvaluationRunDto(
     val solutionCorrect: Boolean,
     val expectedTools: List<String>,
     val actualTools: List<String>,
-    val notes: String? = null
+    val notes: String? = null,
+    val argAccuracy: Double? = null,
+    val instanceAccuracy: Double? = null,
+    val overActivation: Int = 0,
+    val underActivation: Int = 0,
+    val draftValid: Boolean? = null,
+    val systemClaimed: Boolean = false,
+    val validatorIssues: Int = 0,
+    val acquisitionScore: Double? = null,
+    val questionsAsked: Int = 0,
+    val durationMs: Long? = null,
+    val llmCalls: Int? = null,
+    val toolCalls: Int? = null,
+    val totalTokens: Long? = null
 )
 
 @Serializable
@@ -102,7 +163,7 @@ data class EvaluationRunListResponse(
 /** One questionnaire submission (item code -> Likert 1..5). */
 @Serializable
 data class SurveySubmitRequest(
-    val nim: String,
+    val nim: String = "",
     val instrument: String,
     val answers: Map<String, Int>
 )

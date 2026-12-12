@@ -139,6 +139,29 @@ class EvaluationMetricsTest {
     }
 
     @Test
+    fun `name-only score is perfect when names match but arguments are wrong`() {
+        val expectedCalls = expected("getKhs?semester=4", "solveKrs")
+        val actual = listOf(
+            call("getKhs", "semester" to "5"),
+            call("solveKrs", "semester" to "5")
+        )
+        val nameOnly = EvaluationMetrics.nameOnlyScores(expectedCalls, actual)
+        assertEquals(1.0, nameOnly.precision)
+        assertEquals(1.0, nameOnly.recall)
+        assertEquals(1.0, nameOnly.f1)
+        // solveKrs has no declared arguments, so it still matches; getKhs does not.
+        assertEquals(0.5, EvaluationMetrics.argAccuracy(expectedCalls, actual))
+    }
+
+    @Test
+    fun `arg accuracy is zero when the only call has the wrong argument`() {
+        val expectedCalls = expected("getKhs?semester=4")
+        val actual = listOf(call("getKhs", "semester" to "5"))
+        assertEquals(1.0, EvaluationMetrics.nameOnlyScores(expectedCalls, actual).f1)
+        assertEquals(0.0, EvaluationMetrics.argAccuracy(expectedCalls, actual))
+    }
+
+    @Test
     fun `a malformed expectation is rejected at parse time`() {
         assertThrows(IllegalArgumentException::class.java) {
             ToolCallExpectation.parse("getKhs?semester")
