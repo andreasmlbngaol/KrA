@@ -70,7 +70,7 @@ export function DashboardPage() {
     <PortalLayout periodLabel={periodLabel} studentName={khs?.name}>
       <div className="mb-4 text-sm text-neutral-500">Beranda</div>
 
-      <section className="mb-5 flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
+      <section className="mb-5 flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
         <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-neutral-200 text-neutral-400">
           <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth={1.6}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
         </div>
@@ -79,7 +79,7 @@ export function DashboardPage() {
           <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
             <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-neutral-600">NIM: {nim ?? '-'}</span>
             {khs && <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-neutral-600">Semester: {khs.currentSemester}</span>}
-            <span className="rounded-md border border-usu/30 bg-usu-light px-2.5 py-1 font-semibold text-usu-dark">KRS</span>
+            <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-neutral-600">KRS</span>
           </div>
         </div>
       </section>
@@ -91,7 +91,7 @@ export function DashboardPage() {
 
       {!loading && !error && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
             <h3 className="mb-4 text-base font-bold text-neutral-900">Jadwal Kuliah</h3>
             <div className="mb-4 flex flex-wrap gap-2">
               {DAYS.map((d) => {
@@ -132,7 +132,7 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
             <h3 className="mb-4 text-base font-bold text-neutral-900">KHS</h3>
             {!khs || khs.semesters.length === 0 ? (
               <p className="text-sm text-neutral-400">Belum ada data KHS.</p>
@@ -166,15 +166,15 @@ export function DashboardPage() {
                         <td className="px-2 py-2 text-center text-neutral-500">{i + 1}</td>
                         <td className="px-2 py-2 text-neutral-800">{c.courseName}</td>
                         <td className="px-2 py-2 text-center text-neutral-700">{c.sks}</td>
-                        <td className="px-2 py-2 text-center font-semibold text-neutral-700">{c.gradeLabel || '-'}</td>
+                        <td className={`px-2 py-2 text-center font-semibold ${c.grade === 'E' || c.grade === 'T' ? 'text-red-600' : 'text-neutral-700'}`}>{c.gradeLabel || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <div className="mt-4 space-y-1.5 border-t-2 border-neutral-200 pt-3 text-sm">
-                  <div className="flex justify-between"><span className="font-bold">IPK</span><span className="font-bold text-usu-dark">{khs.cumulativeIp.toFixed(2)}</span></div>
-                  <div className="flex justify-between"><span className="font-bold">Total SKS Diambil</span><span className="font-bold text-usu-dark">{currentSem?.totalSks ?? '-'}</span></div>
-                  <div className="flex justify-between"><span className="font-bold">IP Semester</span><span className="font-bold text-usu-dark">{currentSem ? currentSem.ip.toFixed(2) : '-'}</span></div>
+                  <div className="flex justify-between"><span className="font-bold">IPK</span><span className="font-bold text-neutral-800">{khs.cumulativeIp.toFixed(2)}</span></div>
+                  <div className="flex justify-between"><span className="font-bold">Total SKS Diambil</span><span className="font-bold text-neutral-800">{currentSem?.totalSks ?? '-'}</span></div>
+                  <div className="flex justify-between"><span className="font-bold">IP Semester</span><span className="font-bold text-neutral-800">{currentSem ? currentSem.ip.toFixed(2) : '-'}</span></div>
                 </div>
               </>
             )}

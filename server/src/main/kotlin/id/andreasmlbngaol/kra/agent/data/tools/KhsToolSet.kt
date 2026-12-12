@@ -83,8 +83,8 @@ class KhsToolSet(
             "ATURAN NILAI D: total SKS bernilai D maksimal 8. Field dGradeSks = total D saat ini, dGradeMaxSks = 8, dRepeatMinSks = SKS D yang WAJIB diulang. " +
             "dRepeatMinSks > 0 berarti mengulang D bukan lagi opsional: mahasiswa harus mengulang matkul D minimal sebanyak angka itu. " +
             "dRepeatMandatory=true menandai matkul D yang termasuk kelompok wajib diulang tersebut. " +
-            "recommendedForRepeat=true = nilai C+ ke bawah (C+/C/D), ambang yang DISARANKAN ditawarkan proaktif. " +
-            "recommendedForRepeat=false = nilai B/B+, JANGAN ditawarkan proaktif; hanya untuk isi kuota MBKM atau bila diminta eksplisit. " +
+            "Tingkatan status: mustRepeat (nilai terbaik E/T) wajib diulang; D wajib sebagian bila dRepeatMandatory=true; " +
+            "lainnya layak diulang opsional. Semua yang muncul di hasil tool ini sudah terfilter ditawarkan semester ini. " +
             "importance = 1 + jumlah matkul wajib lain yang belum lulus dan terbuka setelah matkul ini lulus. unlocksCount = jumlah matkul itu, unlocks = daftarnya (courseCode, courseName, normalSemester). " +
             "Saat menawarkan matkul ulang, WAJIB jelaskan importance dan berapa matkul lain yang dibukanya memakai unlocks, sebutkan courseName-nya, JANGAN kodenya. Jangan mengarang. " +
             "Pakai mbkmEligible & recognitionSemester apa adanya. " +
@@ -111,11 +111,8 @@ class KhsToolSet(
                 recommendedForRepeat = it.recommendedForRepeat,
                 status = when {
                     it.mustRepeat -> "WAJIB diulang (nilai terbaik E/T)"
-                    it.bestGrade == Grade.D && dRepeatMin > 0 ->
-                        "Wajib diulang sebagian: total nilai D $dSks SKS melebihi batas " +
-                            "${AcademicRules.MAX_D_SKS} SKS, minimal $dRepeatMin SKS D harus diulang"
-                    it.recommendedForRepeat -> "Opsional - disarankan bila ingin perbaikan (C+ ke bawah)"
-                    else -> "Opsional - B/B+, di luar ambang proaktif (hanya untuk isi kuota MBKM atau bila diminta)"
+                    it.bestGrade == Grade.D && dRepeatMin > 0 -> "Wajib diulang sebagian (batas D 8 SKS)"
+                    else -> "Layak diulang (opsional) bila ditawarkan semester ini"
                 },
                 importance = info?.score ?: 1,
                 unlocksCount = info?.unlockedCourses?.size ?: 0,

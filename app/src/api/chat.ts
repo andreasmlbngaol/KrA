@@ -71,7 +71,7 @@ export async function streamChatMessage(
 
     // Endpoint streaming memakai fetch mentah (perlu agar header Authorization
     // bisa disertakan pada ReadableStream), jadi ia TIDAK lewat interceptor axios.
-    // Maka tangani 401 di sini: segarkan access token lalu coba SEKALI lagi —
+    // Maka tangani 401 di sini: segarkan access token lalu coba SEKALI lagi -
     // menyamai perilaku auto-refresh milik http (axios).
     if (res.status === 401) {
       try {

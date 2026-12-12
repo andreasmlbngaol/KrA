@@ -1,6 +1,7 @@
 package id.andreasmlbngaol.kra.academic.domain.model.rules
 
 import id.andreasmlbngaol.kra.academic.domain.model.Course
+import id.andreasmlbngaol.kra.core.enums.CourseType
 import id.andreasmlbngaol.kra.core.enums.Grade
 
 /**
@@ -76,17 +77,19 @@ object AcademicRules {
     /** True when [course] is a practical course ("Praktikum ..."). */
     fun isPractical(course: Course): Boolean = course.name.startsWith(PRACTICAL_PREFIX)
 
-    /** The theory course paired with a practical course, if it exists in [catalog]. */
-    fun theoryOf(practical: Course, catalog: Collection<Course>): Course? {
-        if (!isPractical(practical)) return null
-        val theoryName = practical.name.removePrefix(PRACTICAL_PREFIX)
-        return catalog.firstOrNull { it.name == theoryName }
-    }
+    /**
+     * Regular courses that can never be converted through MBKM recognition: Proyek
+     * Perangkat Lunak and Tugas Akhir. MKWK/MKWU are already closed by the type check
+     * in [isMbkmConvertible]. Kerja Praktek/Magang (ILK4202) stays convertible.
+     */
+    val MBKM_NON_CONVERTIBLE_COURSE_CODES: Set<String> = setOf("ILK4107", "ILK4299")
 
-    /** True when [course] needs a theory course taken together (or already passed). */
-    fun requiresTheory(course: Course, catalog: Collection<Course>, passedCodes: Set<String>): Boolean {
-        if (!isPractical(course)) return false
-        val theory = theoryOf(course, catalog) ?: return false
-        return theory.code !in passedCodes
-    }
+    /**
+     * True when [course] may be recognised through MBKM: a regular mandatory or
+     * elective course, except the non-convertible codes above. Practical courses are
+     * independent of their theory course and follow the same rule as any other course.
+     */
+    fun isMbkmConvertible(course: Course): Boolean =
+        (course.type == CourseType.REGULAR_MANDATORY || course.type == CourseType.REGULAR_ELECTIVE) &&
+            course.code !in MBKM_NON_CONVERTIBLE_COURSE_CODES
 }

@@ -110,19 +110,19 @@ Konvensi:
 **Server** (`server/gradle/libs.versions.toml`):
 | Komponen | Versi |
 |---|---|
-| Kotlin | 2.4.21 |
-| Spring Boot | 4.1.1 (Jakarta, Spring Framework 7) |
-| Java toolchain | 25 |
-| Gradle wrapper | 9.8.1 |
-| Koog (AI) | 1.3.0 (additions 1.3.0-beta) |
-| Ktor client | 3.6.0 (dipaksa; koog pin 3.3.3 punya bug Content-Length) |
-| kotlinx-coroutines | 1.11.0 (dipaksa untuk kompat ktor 3.6.0) |
-| kotlinx-serialization | 1.11.0 |
-| PostgreSQL driver | 42.7.14 |
-| Flyway | 13.10.3 |
+| Kotlin | 2.5.0 |
+| Spring Boot | 4.2.0 (Jakarta, Spring Framework 7) |
+| Java toolchain | 25 (LTS) |
+| Gradle wrapper | 9.8.1 (maksimum yang fully-supported Kotlin 2.5.0) |
+| Koog (AI) | 1.4.0 |
+| Ktor client | 3.6.2 (dipaksa; koog pin 3.3.3 punya bug Content-Length) |
+| kotlinx-coroutines | 1.11.0 (dipaksa untuk kompat ktor 3.6.2) |
+| kotlinx-serialization | 1.13.0 |
+| PostgreSQL driver | 42.7.15 |
+| Flyway | 13.14.0 |
 | java-jwt (auth0) | 4.6.2 |
-| springdoc-openapi | 3.1.1 |
-| Hibernate | 7.4.5 (via SB4) |
+| springdoc-openapi | 3.2.1 |
+| Hibernate | 7.4.15 (via SB 4.2) |
 
 - Persistensi: **Spring Data JPA + Hibernate**, `ddl-auto: validate` (schema dari Flyway, **bukan** auto-generate).
 - DB: **PostgreSQL 18**. Test: **H2** (in-memory).
@@ -132,15 +132,15 @@ Konvensi:
 | Komponen | Versi |
 |---|---|
 | React / React DOM | 19.3.1 |
-| react-router-dom | 7.18.4 |
-| Vite | 8.3.4 |
+| react-router-dom | 7.18.7 |
+| Vite | 8.4.2 |
 | TypeScript | ~7.0.2 |
-| Tailwind CSS | 4.3.3 |
-| axios | ^1.7.7 |
-| goey-toast | ^0.5.0 |
+| Tailwind CSS | 4.3.5 |
+| axios | ^1.22.0 |
+| goey-toast | ^0.6.0 |
 | react-markdown / remark-gfm | ^10.1.0 / ^4.0.1 |
-| oxlint | ^1.88.0 |
-| **Package manager** | **bun** (1.4.3) — **JANGAN pakai node/npm** |
+| oxlint | ^1.97.0 |
+| **Package manager** | **bun** (1.4.5) — **JANGAN pakai node/npm** |
 
 > ⚠️ **Frontend WAJIB pakai `bun`.** Install `bun install`, build `bun run build`, dev `bun run dev`.
 

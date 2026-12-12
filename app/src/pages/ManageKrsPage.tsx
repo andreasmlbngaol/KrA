@@ -27,7 +27,7 @@ const DAY_LABEL: Record<string, string> = {
 function jadwalText(item: KrsDraftItemDto): string | null {
   if (!item.day && !item.startTime) return null;
   const day = item.day ? DAY_LABEL[String(item.day)] ?? String(item.day) : '';
-  const time = item.startTime && item.endTime ? `${fmtTime(item.startTime)}–${fmtTime(item.endTime)}` : '';
+  const time = item.startTime && item.endTime ? `${fmtTime(item.startTime)}-${fmtTime(item.endTime)}` : '';
   return [day, time].filter(Boolean).join(', ');
 }
 
@@ -40,11 +40,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function StatCard({ label, value, highlight }: { label: string; value: ReactNode; highlight?: boolean }) {
+function StatCard({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className={`rounded-xl border p-4 ${highlight ? 'border-usu bg-usu text-white shadow-xs' : 'border-neutral-200 bg-white'}`}>
-      <div className={`text-2xl font-extrabold leading-none ${highlight ? 'text-white' : 'text-neutral-900'}`}>{value}</div>
-      <div className={`mt-1 text-[11px] font-medium uppercase tracking-wide ${highlight ? 'text-white/80' : 'text-neutral-400'}`}>{label}</div>
+    <div className="rounded-xl border border-neutral-200 bg-white p-4">
+      <div className="text-2xl font-extrabold leading-none text-neutral-900">{value}</div>
+      <div className="mt-1 text-[11px] font-medium uppercase tracking-wide text-neutral-400">{label}</div>
     </div>
   );
 }
@@ -78,8 +78,8 @@ export function ManageKrsPage() {
   };
 
   // Muat ulang data tiap kali kita (kembali) bernavigasi ke halaman ini.
-  // location.key berubah pada SETIAP navigasi — termasuk saat menekan "Buka
-  // Halaman Kelola KRS" dari chat walau sudah berada di halaman ini — sehingga
+  // location.key berubah pada SETIAP navigasi - termasuk saat menekan "Buka
+  // Halaman Kelola KRS" dari chat walau sudah berada di halaman ini - sehingga
   // info terbaru ikut ter-update tanpa perlu reload (animasi overlay tetap utuh).
   useEffect(() => {
     void load();
@@ -126,7 +126,7 @@ export function ManageKrsPage() {
 
       {data && !loading && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+          <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
             <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-neutral-900">
               <span className="h-4 w-1 rounded-full bg-usu" />Detail Mahasiswa
             </h2>
@@ -136,7 +136,7 @@ export function ManageKrsPage() {
               <Field label="Semester">{periodLabel ?? `Semester ${data.semester}`}</Field>
               <Field label="Maksimal SKS">{MAX_SKS}</Field>
               <Field label="Status KRS">
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${data.exists ? 'bg-usu-light text-usu-dark' : 'bg-neutral-100 text-neutral-500'}`}>
+                <span className="inline-flex items-center gap-1.5 font-medium text-neutral-800">
                   <span className={`h-1.5 w-1.5 rounded-full ${data.exists ? 'bg-usu' : 'bg-neutral-400'}`} />
                   {data.exists ? 'KRS Tersusun' : 'Belum disusun'}
                 </span>
@@ -144,12 +144,12 @@ export function ManageKrsPage() {
             </dl>
           </section>
 
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+          <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-base font-bold text-neutral-900">
                 <span className="h-4 w-1 rounded-full bg-usu" />Mata Kuliah Diambil
               </h2>
-              <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-500">{items.length} mata kuliah</span>
+              <span className="text-xs text-neutral-500">{items.length} mata kuliah</span>
             </div>
 
             {!hasItems ? (
@@ -166,7 +166,7 @@ export function ManageKrsPage() {
                         <th className="px-3 py-3 text-center">No</th>
                         <th className="px-3 py-3">Kode</th>
                         <th className="px-3 py-3">Mata Kuliah</th>
-                        <th className="px-3 py-3 text-center">SKS</th>
+                        <th className="px-3 py-3 text-right">SKS</th>
                         <th className="px-3 py-3 text-center">Semester</th>
                         <th className="px-3 py-3 text-center">Kelas</th>
                         <th className="px-3 py-3">Ruangan</th>
@@ -180,15 +180,11 @@ export function ManageKrsPage() {
                       {items.map((item, i) => {
                         const jadwal = jadwalText(item);
                         return (
-                          <tr key={item.classOfferingId} className="align-top transition hover:bg-usu-light/40">
+                          <tr key={item.classOfferingId} className="align-top transition hover:bg-neutral-50">
                             <td className="px-3 py-3 text-center text-neutral-500">{i + 1}</td>
-                            <td className="px-3 py-3">
-                              <span className="rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-xs font-semibold text-neutral-600">{item.courseCode}</span>
-                            </td>
+                            <td className="px-3 py-3 font-medium text-neutral-700">{item.courseCode}</td>
                             <td className="px-3 py-3 font-medium text-neutral-800">{item.courseName}</td>
-                            <td className="px-3 py-3 text-center">
-                              <span className="inline-flex min-w-[28px] justify-center rounded-full bg-usu-light px-2 py-0.5 text-xs font-bold text-usu-dark">{item.sks}</span>
-                            </td>
+                            <td className="px-3 py-3 text-right tabular-nums text-neutral-800">{item.sks}</td>
                             <td className="px-3 py-3 text-center text-neutral-700">{item.semester || '-'}</td>
                             <td className="px-3 py-3 text-center text-neutral-700">{item.classCode}</td>
                             <td className="px-3 py-3 text-neutral-700">{item.room ?? <span className="text-neutral-400">-</span>}</td>
@@ -206,9 +202,7 @@ export function ManageKrsPage() {
                                 <span className="text-neutral-400">-</span>
                               )}
                             </td>
-                            <td className="px-3 py-3 text-center">
-                              <span className="inline-block rounded-full bg-gold-light px-2 py-0.5 text-xs font-semibold text-gold-dark">{item.category}</span>
-                            </td>
+                            <td className="px-3 py-3 text-center text-neutral-700">{item.category}</td>
                             <td className="px-3 py-3 text-center">
                               <button
                                 type="button"
@@ -230,7 +224,7 @@ export function ManageKrsPage() {
 
                 <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <StatCard label="Total Mata Kuliah" value={items.length} />
-                  <StatCard label="Total SKS Diambil" value={data.totalSks} highlight />
+                  <StatCard label="Total SKS Diambil" value={data.totalSks} />
                   <StatCard label="Maksimal SKS" value={MAX_SKS} />
                 </div>
 
@@ -273,9 +267,9 @@ export function ManageKrsPage() {
 
       {showSubmitted && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-sm rounded-2xl border-t-4 border-gold bg-white p-6 text-center shadow-xl">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-usu-light text-3xl">
-              &#9989;
+          <div className="w-full max-w-sm rounded-xl border border-neutral-200 bg-white p-6 text-center shadow-xl">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100">
+              <svg className="text-usu" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
             </div>
             <h3 className="text-lg font-bold text-neutral-900">Berhasil Diajukan</h3>
             <p className="mt-2 text-sm text-neutral-500">

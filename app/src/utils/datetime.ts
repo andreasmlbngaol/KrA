@@ -1,7 +1,7 @@
 // Helper umum terkait tanggal & waktu. Dipakai lintas halaman (Dashboard, KRS,
 // monitoring token, dll). Semua format memakai locale Indonesia (id-ID).
 
-/** Hari dalam seminggu (urutan Senin–Minggu) beserta label singkat Indonesia. */
+/** Hari dalam seminggu (urutan Senin-Minggu) beserta label singkat Indonesia. */
 export const WEEKDAYS = [
   { key: 'MONDAY', short: 'Sen' },
   { key: 'TUESDAY', short: 'Sel' },

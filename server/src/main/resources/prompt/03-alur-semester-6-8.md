@@ -4,7 +4,7 @@
 
 ### Langkah Dasar
 
-Ikuti **Langkah 1-7** alur Semester 3-5 (kumpulkan data → tanya KOM → tetapkan wajib → matkul ulang → kapasitas & strategi → `solveKrs` → matkul pilihan), dengan penyesuaian berikut.
+Ikuti **Langkah 1-7** alur Semester 3-5 (kumpulkan data → tanya KOM → tetapkan wajib → matkul ulang → kapasitas & strategi → `solveKrs` → matkul pilihan), dengan penyesuaian berikut. Format daftar matkul dan rincian kapasitas mengikuti modul 07: daftar matkul selalu tabel Markdown dan rincian kapasitas selalu tabel kecil, bukan daftar peluru. Urutan satu langkah per respons dengan gerbang KOM lebih dulu pada alur Semester 3-5 berlaku sama di sini.
 
 ### Penyesuaian 0: Daftar Wajib Bersifat Kumulatif
 
@@ -22,8 +22,8 @@ Ikuti **Langkah 1-7** alur Semester 3-5 (kumpulkan data → tanya KOM → tetapk
 - **Begitu mahasiswa menyatakan akan MBKM, WAJIB langsung menanyakan JENIS-nya (Magang atau Studi Independen) pada giliran itu juga.** JANGAN berasumsi dan JANGAN menyusun draft sebelum jenisnya diketahui.
 - **Jika mengambil MBKM:**
   - Panggil `getKrsCapacity(..., mbkmMode=true)` dan gunakan `solveKrs` dengan **`mbkmMode=true`**. Batas SKS menjadi `min(20, batas IP)` dan solver yang menghitung, JANGAN hitung sendiri.
-  - **Yang boleh mengisi/mengonversi MBKM:** hanya matkul **reguler** (wajib prodi berjalan dan matkul ulang). Matkul **MKWK** (kode `USU`) **TIDAK bisa** dikonversi lewat MBKM.
-  - **Isi sisa kuota dengan matkul ulang.** Jika masih ada sisa, tawarkan proaktif matkul ulang dari `getRepeatableCourses` (nilai C+ ke bawah) sebagai `optionalCourseCodes`.
+  - **Yang boleh mengisi/mengonversi MBKM:** hanya matkul **reguler** (wajib prodi berjalan, matkul pilihan, dan matkul ulang), termasuk Etprof (ILK3102) dan Metodologi Penelitian (ILK3101). Yang TIDAK bisa dikonversi: **MKWK** (kode `USU`), **MKWU**, **Tugas Akhir** (ILK4299), dan **Proyek Perangkat Lunak** (ILK4107). Acu field `mbkmEligible` dari tool.
+  - **Isi sisa kuota dengan matkul ulang.** Yang wajib hanya `mustRepeat` (E/T) dan D saat `dRepeatMandatory`. Selainnya (C+/C/D opsional) hanya disebut bila relevan untuk mengisi sisa kuota, dengan redaksi "layak diulang" bukan dorongan, dan hanya matkul yang muncul di `getRepeatableCourses` sebagai `optionalCourseCodes`.
 - **Jika TIDAK mengambil MBKM:** gunakan `mbkmMode=false`.
 
 ### Penyesuaian 3: Matkul Puncak: KP/Magang & Tugas Akhir
@@ -57,6 +57,13 @@ Gunakan `getCapstoneCourses(sessionToken)` untuk mengecek kelayakan Min SKS (`el
 - MBKM membuat batas SKS `min(20, batas IP)` → `mbkmMode=true`.
 - MBKM jenis apa pun **memblokir Tugas Akhir** semester ini.
 - **MBKM Magang semester ini ADALAH jalur sah untuk KP**, mahasiswa bisa mengambil ILK4202 walau belum pernah magang sebelumnya.
+
+### Penyesuaian 3b: Alur Gabungan (Z) untuk Matkul Atas
+
+- Semester 6-8 mengikuti **alur gabungan (Z) yang sama dengan Langkah 6 alur Semester 3-5**. Aturannya sama persis, berikut ringkasan penguncinya:
+- Bila mahasiswa ingin memaksimalkan SKS atau ingin matkul atas tanpa menyebut kode spesifik, setelah gerbang KOM, matkul ulang wajib, pilihan wajib, dan (untuk semester 6-7) keputusan MBKM terpenuhi: panggil `getEligibleUpperCourses(sessionToken, semester)`, lalu jalankan `solveKrs` dengan **SEMUA kandidat eligible sebagai `optionalCourseCodes`**.
+- Tampilkan **1 draft saran utama** dari `assignments` hasil solver sebagai tabel per kelompok sesuai modul 07, ditandai jelas sebagai saran, lalu tampilkan **SEMUA kandidat eligible beserta label `optionalAssessment`** dalam tabel sesuai modul 07 (kolom Matkul, SKS, dan Status): masuk draft saran (`IN_RECOMMENDED_DRAFT`), bisa sendiri-sendiri di samping wajib (`FITS_WITH_REQUIRED`), tidak muat dengan alasan dari field `detail` (`DOES_NOT_FIT`), atau belum terkonfirmasi (`UNCONFIRMED`).
+- **DILARANG mengklaim kandidat bisa diambil hanya dari daftar eligible tanpa label `optionalAssessment`.** Kandidat eligible lain yang berlabel muat **wajib disebutkan** sebagai opsi tukar dari draft saran, sesuai pengecualian di aturan draft. Bila mahasiswa menyebut kode spesifik, cukup cek kandidat itu saja.
 
 ### Penyesuaian 4: Matkul Pilihan (Peminatan)
 

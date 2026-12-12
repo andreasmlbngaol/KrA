@@ -43,23 +43,48 @@ class CourseToolSet(
     /** Returns the mandatory curriculum package for [semester] (no KHS filtering). */
     @Tool
     @LLMDescription(
-        "Paketan matkul wajib per semester. Semester 1-2 HARD LOCK; semester 3+ SOFT LOCK (TIDAK memfilter KHS, jadi jangan dipakai menyusun daftar wajib di semester 3+; pakai getRemainingMandatoryCourses). JSON {semester, totalSks, items:[{courseCode, courseName, sks, type, lockType}]}."
+        "Paketan matkul wajib per semester. Semester 1-2 HARD LOCK; semester 3+ SOFT LOCK (TIDAK memfilter KHS, jadi jangan dipakai menyusun daftar wajib di semester 3+; pakai getRemainingMandatoryCourses). " +
+            "items kini berisi prerequisites (prasyarat langsung), importance (1 + jumlah unlocks), unlocksCount, dan unlocks (matkul wajib belum lulus yang transitif terbuka oleh matkul ini). " +
+            "JSON {semester, totalSks, items:[{courseCode, courseName, sks, type, lockType, prerequisites:[{courseCode, courseName, sks}], importance, unlocksCount, unlocks:[{courseCode, courseName, sks}]}]}."
     )
     suspend fun getCurriculumPackage(
-        @LLMDescription("Semester mahasiswa saat ini") semester: Int
+        @LLMDescription("Token sesi mahasiswa dari konteks sistem, bukan NIM") sessionToken: String,
+        @LLMDescription("Semester tujuan: semester saat ini atau semester lain yang ditanyakan mahasiswa untuk informasi/perencanaan") semester: Int
     ): String {
-        logCall("getCurriculumPackage", "semester=$semester")
+        val nim = resolveNim("getCurriculumPackage", sessionToken) ?: return sessionExpired()
+        logCall("getCurriculumPackage", "nim=$nim, semester=$semester")
         val packages = courseUseCase.getCurriculumPackage(semester)
         val courseMap = courseUseCase.getCoursesByCodes(packages.map { it.courseCode }).associateBy { it.code }
+        // Prerequisite names/SKS can point outside the package; resolve those codes too,
+        // and keep unknown codes (courseName = code, sks = 0) so the prerequisite list stays complete.
+        val missingPrereqCodes = courseMap.values.flatMap { it.prerequisites }
+            .filter { it !in courseMap }.distinct()
+        val prereqMap = courseMap + courseUseCase.getCoursesByCodes(missingPrereqCodes).associateBy { it.code }
+        val importance = courseUseCase.getImportance(nim)
         val totalSks = courseUseCase.getTotalSksByCodes(packages.map { it.courseCode })
         val items = packages.map {
             val course = courseMap[it.courseCode]
+            val info = importance[it.courseCode]
+            val unlocks = info?.unlockedCourses.orEmpty().map { unlocked ->
+                CourseRefDto(courseCode = unlocked.code, courseName = unlocked.name, sks = unlocked.sks)
+            }
             CurriculumPackageItemDto(
                 courseCode = it.courseCode,
                 courseName = course?.name,
                 sks = course?.sks,
                 type = course?.type,
-                lockType = it.lockType
+                lockType = it.lockType,
+                prerequisites = course?.prerequisites.orEmpty().map { prereqCode ->
+                    val prereq = prereqMap[prereqCode]
+                    CourseRefDto(
+                        courseCode = prereqCode,
+                        courseName = prereq?.name ?: prereqCode,
+                        sks = prereq?.sks ?: 0
+                    )
+                },
+                importance = info?.score ?: 1,
+                unlocksCount = unlocks.size,
+                unlocks = unlocks
             )
         }
         return logResult(
@@ -117,7 +142,8 @@ class CourseToolSet(
         "Matkul wajib prodi yang BELUM lulus sampai semester yang diminta, KUMULATIF (sudah difilter terhadap KHS; grade selain E/T dianggap lulus & tidak muncul). " +
             "Mahasiswa semester 8 tetap bisa punya matkul semester 5 di daftar ini. Dasar utama pengisian matkul wajib prodi. " +
             "importance = 1 + jumlah matkul wajib lain yang belum lulus dan membutuhkan matkul ini; importance > 1 berarti wajib diulang/diambil lebih dulu. " +
-            "JSON {semester, totalSks, totalCourses, courses:[{code, name, sks, normalSemester, type, importance}]}."
+            "unlocksCount dan unlocks berisi daftar matkul wajib belum lulus yang transitif terbuka oleh matkul ini. " +
+            "JSON {semester, totalSks, totalCourses, courses:[{code, name, sks, normalSemester, type, importance, unlocksCount, unlocks:[{courseCode, courseName, sks}]}]}."
     )
     suspend fun getRemainingMandatoryCourses(
         @LLMDescription("Token sesi mahasiswa dari konteks sistem, bukan NIM") sessionToken: String,
@@ -126,7 +152,7 @@ class CourseToolSet(
         val nim = resolveNim("getRemainingMandatoryCourses", sessionToken) ?: return sessionExpired()
         logCall("getRemainingMandatoryCourses", "nim=$nim, semester=$semester")
         val courses = courseUseCase.getRemainingMandatoryCourses(nim, semester)
-        val importance = courseUseCase.getImportanceScores(nim)
+        val importance = courseUseCase.getImportance(nim)
         val totalSks = courseUseCase.getTotalSksByCodes(courses.map { it.code })
         return logResult(
             "getRemainingMandatoryCourses",
@@ -134,7 +160,13 @@ class CourseToolSet(
                 semester = semester,
                 totalSks = totalSks,
                 totalCourses = courses.size,
-                courses = courses.map { it.toDto(importance[it.code] ?: 1) }
+                courses = courses.map { course ->
+                    val info = importance[course.code]
+                    val unlocks = info?.unlockedCourses.orEmpty().map { unlocked ->
+                        CourseRefDto(courseCode = unlocked.code, courseName = unlocked.name, sks = unlocked.sks)
+                    }
+                    course.toDto(info?.score ?: 1).copy(unlocksCount = unlocks.size, unlocks = unlocks)
+                }
             ).toJson()
         )
     }
@@ -184,18 +216,13 @@ class CourseToolSet(
             val pairingNote: String? = when {
                 course.name.startsWith("Praktikum ") -> {
                     val theory = allCourses.find { it.name == course.name.removePrefix("Praktikum ") }
-                    when {
-                        theory == null ->
-                            "CATATAN: matkul praktikum tidak boleh diambil tanpa matkul teori pasangannya"
-                        theory.code in passedCourses ->
-                            "Teori pasangannya (${theory.code} - ${theory.name}) SUDAH LULUS, jadi praktikum ini boleh diambil sendiri"
-                        else ->
-                            "WAJIB diambil bersama matkul teori ${theory.code} - ${theory.name} (kecuali teori itu sudah lulus)"
+                    theory?.let {
+                        "Punya teori pasangan: ${it.code} - ${it.name} (matkul terpisah; praktikum ini boleh diambil sendiri)"
                     }
                 }
                 eligibleByName.containsKey("Praktikum ${course.name}") -> {
                     val prak = eligibleByName.getValue("Praktikum ${course.name}")
-                    "Punya praktikum pendamping: ${prak.code} - ${prak.name} (opsional; ambil bersama jika kuota cukup, tetapi teori ini boleh diambil sendiri)"
+                    "Punya praktikum pendamping: ${prak.code} - ${prak.name} (matkul terpisah; praktikumnya boleh diambil sendiri)"
                 }
                 else -> null
             }

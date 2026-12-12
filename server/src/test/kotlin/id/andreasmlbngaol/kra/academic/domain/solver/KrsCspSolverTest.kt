@@ -6,6 +6,7 @@ import id.andreasmlbngaol.kra.academic.domain.model.Course
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CourseRole
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspConstraintType
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspDiagnosticCode
+import id.andreasmlbngaol.kra.academic.domain.model.csp.CspOptionalStatus
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspProblem
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspRelaxationAction
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspStatus
@@ -425,5 +426,84 @@ class KrsCspSolverTest {
         assertEquals(listOf("ILK3101"), solution.assignments.map { it.course.code })
         assertEquals(0, solution.dRepeatCoveredSks)
         assertTrue(solution.diagnostics.any { it.code == CspDiagnosticCode.D_GRADE_LIMIT })
+    }
+
+    @Test
+    fun `practical may be taken without its theory course`() {
+        val practical = CspVariable(
+            course = course("ILK3104", 1).copy(name = "Praktikum Grafika Komputer"),
+            role = CourseRole.REQUIRED,
+            domain = listOf(offering("ILK3104", "A", Day.MONDAY, "08:00", "10:00"))
+        )
+        val theory = CspVariable(
+            course = course("ILK3103", 2).copy(name = "Grafika Komputer"),
+            role = CourseRole.OPTIONAL,
+            domain = listOf(offering("ILK3103", "A", Day.MONDAY, "08:00", "10:00"))
+        )
+
+        val solution = solver.solve(problem(listOf(practical, theory)))
+
+        // Practical and theory are independent courses: the practical is placed even
+        // though its theory is neither passed nor selected (and cannot be, same slot).
+        assertEquals(CspStatus.FEASIBLE, solution.status)
+        assertEquals(listOf("ILK3104"), solution.assignments.map { it.course.code })
+    }
+
+    @Test
+    fun `labels an optional that fits alone beside required but not with another optional as FITS_WITH_REQUIRED`() {
+        val problem = problem(
+            variables = listOf(
+                required("ILK3101", 3, listOf(offering("ILK3101", "A", Day.MONDAY, "08:00", "10:00"))),
+                optional("ILK3201", 3, listOf(offering("ILK3201", "A", Day.TUESDAY, "08:00", "10:00"))),
+                optional("ILK3202", 3, listOf(offering("ILK3202", "A", Day.WEDNESDAY, "08:00", "10:00")))
+            ),
+            target = 6
+        )
+
+        val solution = solver.solve(problem)
+
+        assertEquals(CspStatus.FEASIBLE, solution.status)
+        val byCode = solution.optionalFeasibility.associateBy { it.courseCode }
+        val placedOptional = solution.assignments.map { it.course.code }
+            .single { it in setOf("ILK3201", "ILK3202") }
+        val unplacedOptional = setOf("ILK3201", "ILK3202").single { it != placedOptional }
+        assertEquals(CspOptionalStatus.IN_RECOMMENDED_DRAFT, byCode.getValue(placedOptional).status)
+        assertEquals(CspOptionalStatus.FITS_WITH_REQUIRED, byCode.getValue(unplacedOptional).status)
+    }
+
+    @Test
+    fun `labels an optional that conflicts with required as DOES_NOT_FIT`() {
+        val problem = problem(
+            variables = listOf(
+                required("ILK3101", 3, listOf(offering("ILK3101", "A", Day.MONDAY, "08:00", "10:00"))),
+                optional("ILK3201", 3, listOf(offering("ILK3201", "A", Day.MONDAY, "09:00", "11:00")))
+            ),
+            target = 24
+        )
+
+        val solution = solver.solve(problem)
+
+        assertEquals(CspStatus.FEASIBLE, solution.status)
+        val assessment = solution.optionalFeasibility.single { it.courseCode == "ILK3201" }
+        assertEquals(CspOptionalStatus.DOES_NOT_FIT, assessment.status)
+        assertEquals(CspDiagnosticCode.SCHEDULE_CONFLICT, assessment.reasonCode)
+    }
+
+    @Test
+    fun `labels an optional placed in the main draft as IN_RECOMMENDED_DRAFT`() {
+        val problem = problem(
+            variables = listOf(
+                required("ILK3101", 3, listOf(offering("ILK3101", "A", Day.MONDAY, "08:00", "10:00"))),
+                optional("ILK3201", 3, listOf(offering("ILK3201", "A", Day.TUESDAY, "08:00", "10:00")))
+            ),
+            target = 6
+        )
+
+        val solution = solver.solve(problem)
+
+        assertEquals(CspStatus.FEASIBLE, solution.status)
+        val assessment = solution.optionalFeasibility.single { it.courseCode == "ILK3201" }
+        assertEquals(CspOptionalStatus.IN_RECOMMENDED_DRAFT, assessment.status)
+        assertEquals("Sudah masuk draft utama.", assessment.detail)
     }
 }

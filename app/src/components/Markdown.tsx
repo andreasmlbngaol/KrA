@@ -5,7 +5,18 @@ import remarkGfm from 'remark-gfm';
 export function Markdown({ content }: { content: string }) {
   return (
     <div className="markdown text-[15px] leading-relaxed text-neutral-800">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          table: ({ children }) => (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px]">{children}</table>
+            </div>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
     </div>
   );
 }

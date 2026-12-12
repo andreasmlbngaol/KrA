@@ -2,6 +2,7 @@ package id.andreasmlbngaol.kra.agent.data.tools
 
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspConstraintType
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspDiagnosticCode
+import id.andreasmlbngaol.kra.academic.domain.model.csp.CspOptionalStatus
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspRelaxationAction
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspStatus
 import kotlinx.serialization.Serializable
@@ -22,7 +23,8 @@ data class CspAssignmentDto(
     val startTime: String? = null,
     val endTime: String? = null,
     val room: String? = null,
-    val komSwitched: Boolean = false
+    val komSwitched: Boolean = false,
+    val lecturers: List<String> = emptyList()
 )
 
 @Serializable
@@ -73,6 +75,16 @@ data class CspSearchDto(
 )
 
 @Serializable
+data class CspOptionalFeasibilityDto(
+    val courseCode: String,
+    val courseName: String,
+    val sks: Int,
+    val status: CspOptionalStatus,
+    val reasonCode: CspDiagnosticCode? = null,
+    val detail: String
+)
+
+@Serializable
 data class SolveKrsResponse(
     val status: CspStatus,
     val totalSks: Int,
@@ -91,6 +103,7 @@ data class SolveKrsResponse(
     val dRepeatMinSks: Int = 0,
     /** SKS of D actually repeated in this draft. */
     val dRepeatCoveredSks: Int = 0,
+    val optionalAssessment: List<CspOptionalFeasibilityDto> = emptyList(),
     val search: CspSearchDto
 )
 

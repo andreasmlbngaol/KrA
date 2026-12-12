@@ -68,19 +68,19 @@ solver does the search and the validation.
 
 ### Server
 
-- Kotlin 2.4.21, Java 25, Gradle 9.8.1.
-- Spring Boot 4.1.1 with Spring Web MVC, Validation, Security, and Actuator.
-- Spring Data JPA and Hibernate 7.4.5. Schema changes go through Flyway, not
+- Kotlin 2.5.0, Java 25 (LTS), Gradle 9.8.1.
+- Spring Boot 4.2.0 with Spring Web MVC, Validation, Security, and Actuator.
+- Spring Data JPA and Hibernate 7.4.15. Schema changes go through Flyway, not
   `ddl-auto`.
-- Flyway 13.10.3 and PostgreSQL driver 42.7.14.
+- Flyway 13.14.0 and PostgreSQL driver 42.7.15.
 - Spring Security with java-jwt 4.6.2.
 - Jackson 3 for JSON, kotlinx.serialization for DTO annotations.
-- springdoc-openapi 3.1.1 for the OpenAPI file and Swagger UI.
-- Ktor client 3.6.0, used only by the LLM client.
+- springdoc-openapi 3.2.1 for the OpenAPI file and Swagger UI.
+- Ktor client 3.6.2, used only by the LLM client.
 
 ### Agent
 
-- Koog 1.3.0 and koog-agents-additions 1.3.0-beta.
+- Koog 1.4.0.
 - OpenRouter with `anthropic/claude-haiku-5.5`.
 - Prompt caching is enabled by a small HTTP client wrapper that adds Anthropic's
   `cache_control` field.
@@ -116,15 +116,15 @@ semester, and the D SKS counts.
 ### Frontend
 
 - React 19.3.1 and TypeScript 7.0.
-- Vite 8.3.4.
-- Tailwind CSS 4.3.3. The portal uses a green and gold USU theme. Monitoring
+- Vite 8.4.2.
+- Tailwind CSS 4.3.5. The portal uses a green and gold USU theme. Monitoring
   uses Material Design 3 surfaces and a navigation rail.
-- React Router 7.18.4.
+- React Router 7.18.7.
 - Axios with automatic token refresh on 401. Streaming chat uses the native
   `fetch` API.
 - react-markdown 10.1.0 and remark-gfm 4.0.1.
 - goey-toast for notifications.
-- Bun 1.4.3 for install, dev server, and build.
+- Bun 1.4.5 for install, dev server, and build.
 - oxlint for linting.
 
 ### Data and tooling

@@ -4,18 +4,18 @@ export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const TONE_CLASS: Record<Tone, string> = {
   neutral: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
-  success: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  warning: 'bg-amber-50 text-amber-700 ring-amber-200',
+  success: 'bg-usu-light text-usu-dark ring-usu/30',
+  warning: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
   danger: 'bg-red-50 text-red-700 ring-red-200',
-  info: 'bg-sky-50 text-sky-700 ring-sky-200',
+  info: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
 };
 
 const ACCENT_CLASS: Record<Tone, string> = {
   neutral: 'bg-neutral-400',
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
+  success: 'bg-usu',
+  warning: 'bg-neutral-500',
   danger: 'bg-red-500',
-  info: 'bg-sky-500',
+  info: 'bg-neutral-500',
 };
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {

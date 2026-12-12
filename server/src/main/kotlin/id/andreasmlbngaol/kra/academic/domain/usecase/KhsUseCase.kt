@@ -2,6 +2,7 @@ package id.andreasmlbngaol.kra.academic.domain.usecase
 
 import id.andreasmlbngaol.kra.academic.domain.model.Khs
 import id.andreasmlbngaol.kra.academic.domain.model.RepeatableCourse
+import id.andreasmlbngaol.kra.academic.domain.model.rules.AcademicRules
 import id.andreasmlbngaol.kra.academic.domain.repository.CourseRepository
 import id.andreasmlbngaol.kra.academic.domain.repository.KhsRepository
 import id.andreasmlbngaol.kra.academic.presentation.dto.KhsCourseDto
@@ -80,10 +81,10 @@ class KhsUseCase(
 
     /**
      * The maximum SKS quota for the current semester based on the previous semester's IP.
-     * Semesters 1–2 (or a missing previous KHS) always get the full 24-SKS quota.
+     * Applies to every semester with a graded previous semester (semester 2 included: a low
+     * first-semester IP caps it). Only a missing previous KHS gets the full 24-SKS quota.
      */
     fun getMaxSks(nim: String, previousSemester: Int): Int {
-        if (previousSemester < 3) return 24
         val previousKhs = khsRepository.getKhsBySemester(nim, previousSemester)
         if (previousKhs.isEmpty()) return 24
         return getMaxSksByIp(getIpSemester(nim, previousSemester))
@@ -112,8 +113,7 @@ class KhsUseCase(
             // Ordinal grows as grades worsen, so `< C+` skips grades better than C+.
             if (grade.ordinal < Grade.C_PLUS.ordinal) return@mapNotNull null
             val course = courses[code] ?: return@mapNotNull null
-            val mbkmEligible = course.type == CourseType.REGULAR_MANDATORY ||
-                course.type == CourseType.REGULAR_ELECTIVE
+            val mbkmEligible = AcademicRules.isMbkmConvertible(course)
             val recognitionSemester = if (course.normalSemester % 2 == 1) 7 else 6
             RepeatableCourse(
                 code = code,

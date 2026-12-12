@@ -108,7 +108,7 @@ class AcademicSeeder(
         var index = 0
         for (term in allTerms) {
             val classData = classSeedList.filter {
-                it.courseCode == "ILK4202" || it.courseCode == "ILK4299" ||
+                it.courseCode == "ILK4202" || it.courseCode == "ILK4299" || it.courseCode == "MKWU51" ||
                     semesterTypeFor(it.courseCode) == term.semesterType
             }
             for (cls in classData) {
@@ -137,7 +137,8 @@ class AcademicSeeder(
     }
 
     private fun seedStudents() {
-        val all = user1Students + user2Students + user3Students + user4Students + user5Students
+        val all = user1Students + user2Students + user4Students + user5Students +
+            user6Students + user7Students + user8Students
         students.saveAll(
             all.map { StudentEntity(it.nim, it.name, it.semester, 2000 + it.nim.take(2).toInt()) }
         )
@@ -155,7 +156,8 @@ class AcademicSeeder(
     }
 
     private fun seedKhs() {
-        val khsData = user1KhsData() + user2KhsData() + user3KhsData() + user4KhsData() + user5KhsData()
+        val khsData = user1KhsData() + user2KhsData() + user4KhsData() + user5KhsData() +
+            user6KhsData() + user7KhsData() + user8KhsData()
 
         val termCache = terms.findAll().associate { (it.year to it.semesterType) to it.id }
         val offeringCache = offerings.findAll().associate {

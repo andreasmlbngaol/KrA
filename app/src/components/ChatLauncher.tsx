@@ -96,11 +96,11 @@ export function ChatLauncher() {
       {/* Panel chat (di atas hijau). Halaman di belakang tetap ter-render. */}
       {overlayActive && <ChatPage closing={closing} onClose={close} />}
 
-      {/* FAB: tombol AI dengan cincin gradien warna-warni berputar + ikon bintang. */}
+      {/* FAB: tombol AI dengan bingkai gradien statis + ikon bintang. */}
       <button
         type="button"
         onClick={open}
-        aria-label="Buka KRS Agent (AI)"
+        aria-label="Buka KRS Agent"
         title="KRS Agent"
         className={`ai-fab fixed bottom-6 right-6 z-30 inline-flex items-center justify-center rounded-full bg-usu p-4 font-semibold text-white shadow-xl transition-all duration-300 ease-out hover:bg-usu-dark ${
           collapsed ? '' : 'hover:-translate-y-0.5'

@@ -16,7 +16,7 @@ const WELCOME: ChatMessageItem = {
   id: "welcome",
   role: "assistant",
   content:
-    "Halo! \ud83d\udc4b Aku **KRS Agent** untuk mahasiswa Ilmu Komputer USU.\n\nKlik tombol **“Bantu Isi KRS Semester Ini”** di bawah untuk langsung mulai \u2014 atau ketik sendiri kebutuhanmu kapan saja.",
+    "Halo, aku **KRS Agent** untuk mahasiswa Ilmu Komputer USU.\n\nKlik tombol **“Bantu Isi KRS Semester Ini”** di bawah untuk langsung mulai, atau ketik sendiri kebutuhanmu kapan saja.",
 };
 
 interface ChatPageProps {
@@ -33,7 +33,6 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
   const [messages, setMessages] = useState<ChatMessageItem[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [steps, setSteps] = useState<string[]>([]);
   // True setelah backend mengonfirmasi draft KRS BERHASIL tersimpan (lolos
   // validasi). Memicu tampilnya tombol pintas ke halaman Kelola KRS.
   const [draftSaved, setDraftSaved] = useState(false);
@@ -73,7 +72,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
     // (sebelumnya update "steps" tiap saat memaksa balik ke bawah).
     if (!stickToBottomRef.current) return;
     scrollToBottom();
-  }, [messages, sending, steps, draftSaved]);
+  }, [messages, sending, draftSaved]);
 
   // Shortcut: tekan "/" untuk langsung fokus ke input chat (jika belum sedang mengetik).
   useEffect(() => {
@@ -102,7 +101,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
   // halaman tujuan sudah ter-render di belakang saat overlay menyusut.
   const goToManageKrs = () => {
     // Selalu sertakan state baru agar React Router membuat history entry baru
-    // (location.key berubah) — ini memicu ManageKrsPage memuat ulang datanya
+    // (location.key berubah) - ini memicu ManageKrsPage memuat ulang datanya
     // bahkan ketika kita SUDAH berada di /kelola-krs. Tanpa ini, navigate ke
     // path yang sama tidak me-refresh data dan info terbaru tidak muncul.
     navigate("/kelola-krs", { state: { refreshAt: Date.now() } });
@@ -118,12 +117,16 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
       role: "user",
       content: text,
     };
-    setMessages((prev) => [...prev, userMessage]);
+    const assistantId = createId();
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+      { id: assistantId, role: "assistant", content: "", steps: [] },
+    ]);
     // Pesan dari pengguna sendiri selalu menarik tampilan ke bawah.
     stickToBottomRef.current = true;
     setInput("");
     setSending(true);
-    setSteps([]);
     // Sembunyikan tombol pintas "Kelola KRS" milik turn sebelumnya: tombol baru
     // hanya boleh muncul bila save di turn INI benar-benar berhasil.
     setDraftSaved(false);
@@ -131,23 +134,26 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
     refocusInput();
 
     await streamChatMessage(sessionId, text, {
-      onStep: (label) => setSteps((prev) => [...prev, label]),
+      onStep: (label) =>
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, steps: [...(m.steps ?? []), label] } : m,
+          ),
+        ),
       onFinal: (content) => {
-        setMessages((prev) => [
-          ...prev,
-          { id: createId(), role: "assistant", content },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content } : m)),
+        );
         setSending(false);
-        setSteps([]);
         refocusInput();
       },
       onError: (msg) => {
-        setMessages((prev) => [
-          ...prev,
-          { id: createId(), role: "assistant", content: msg, isError: true },
-        ]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: msg, isError: true } : m,
+          ),
+        );
         setSending(false);
-        setSteps([]);
         refocusInput();
       },
       // Draft KRS berhasil tersimpan di backend -> tampilkan tombol pintas.
@@ -179,14 +185,14 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
     <div
       className={`${closing ? "chat-content-out" : "chat-content-in"} flex flex-col bg-white`}
     >
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-linear-to-r from-usu to-usu-dark px-5 text-white shadow-sm">
+      <header className="satu-header sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#e2e2e2] px-5 text-[#063f35]">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
             title="Tutup"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/90 transition hover:bg-white/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#063f35]/80 transition hover:bg-black/10"
           >
             <svg
               viewBox="0 0 24 24"
@@ -203,7 +209,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
           </button>
           <div className="flex flex-col leading-tight">
             <span className="font-bold">KRS Agent</span>
-            {nim && <span className="text-xs text-white/75">NIM {nim}</span>}
+            {nim && <span className="text-xs text-[#063f35]/70">NIM {nim}</span>}
           </div>
         </div>
       </header>
@@ -213,7 +219,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
         onScroll={handleListScroll}
         className="flex-1 overflow-y-auto bg-neutral-50 px-4 py-6 sm:px-6"
       >
-        <div className="mx-auto flex max-w-5xl flex-col gap-5">
+        <div className="mx-auto flex max-w-[1400px] flex-col gap-5">
           {messages.map((message) => (
             <ChatMessage key={message.id} message={message} />
           ))}
@@ -223,7 +229,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
               <button
                 type="button"
                 onClick={() => void sendMessage(STARTER_PROMPT)}
-                className="ai-rainbow-btn inline-flex items-center gap-2 rounded-xl bg-usu px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-usu-dark"
+                className="inline-flex items-center gap-2 rounded-lg bg-usu px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-usu-dark"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -242,69 +248,12 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
             </div>
           )}
 
-          {sending && (
-            <div className="flex flex-col items-start">
-              <div className="mb-1 text-xs font-medium text-neutral-500">
-                KRS Agent
-              </div>
-              <div className="ai-thinking rounded-2xl bg-white px-4 py-3 shadow-xs">
-                {steps.length === 0 ? (
-                  <span className="ai-thinking-text text-sm font-semibold">
-                    KRS Agent sedang berpikir…
-                  </span>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {steps.map((step, i) => {
-                      const isCurrent = i === steps.length - 1;
-                      return (
-                        <li
-                          key={`${i}-${step}`}
-                          className="flex items-center gap-2.5 text-sm"
-                        >
-                          {isCurrent ? (
-                            <span
-                              className="ai-step-spinner shrink-0"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <svg
-                              className="shrink-0 text-usu"
-                              viewBox="0 0 24 24"
-                              width="16"
-                              height="16"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth={2.5}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M20 6 9 17l-5-5" />
-                            </svg>
-                          )}
-                          <span
-                            className={
-                              isCurrent
-                                ? "ai-thinking-text font-semibold"
-                                : "text-neutral-500"
-                            }
-                          >
-                            {step}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-
           {draftSaved && !sending && (
             <div className="flex flex-col items-start gap-2">
               <button
                 type="button"
                 onClick={goToManageKrs}
-                className="ai-rainbow-btn inline-flex items-center gap-2 rounded-xl bg-usu px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-usu-dark"
+                className="inline-flex items-center gap-2 rounded-lg bg-usu px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-usu-dark"
               >
                 Buka Halaman Kelola KRS
                 <svg
@@ -329,7 +278,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
         onSubmit={handleSubmit}
         className="border-t border-neutral-200 bg-white px-4 py-3 sm:px-6"
       >
-        <div className="mx-auto flex max-w-5xl items-end gap-2">
+        <div className="mx-auto flex max-w-[1400px] items-end gap-2">
           <textarea
             ref={inputRef}
             className="max-h-40 flex-1 resize-none rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-usu focus:outline-hidden focus:ring-2 focus:ring-usu/30"
@@ -342,9 +291,7 @@ export function ChatPage({ closing, onClose }: ChatPageProps) {
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            className={`rounded-xl bg-usu px-5 py-2.5 font-semibold text-white transition disabled:cursor-not-allowed ${
-              sending ? "ai-thinking" : "hover:bg-usu-dark disabled:opacity-60"
-            }`}
+            className="rounded-lg bg-usu px-5 py-2.5 font-semibold text-white transition hover:bg-usu-dark disabled:cursor-not-allowed disabled:opacity-60"
           >
             Kirim
           </button>
