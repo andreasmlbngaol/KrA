@@ -161,7 +161,9 @@ class CourseUseCase(
     fun getDGradedCourses(nim: String): List<Course> {
         val codes = dGradedCodes(khsRepository.getKhsByNim(nim))
         if (codes.isEmpty()) return emptyList()
+        val offeredCodes = courseRepository.getOfferedCourses().map { it.code }.toSet()
         return courseRepository.getCoursesByCodes(codes.toList())
+            .filter { it.code in offeredCodes }
             .filter { it.type == CourseType.REGULAR_MANDATORY || it.type == CourseType.REGULAR_ELECTIVE }
             .sortedWith(compareBy({ it.normalSemester }, { it.code }))
     }

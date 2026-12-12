@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { gooeyToast } from 'goey-toast';
 import {
+  createEvaluationCase,
   fetchEvaluationCases,
   fetchEvaluationRuns,
   fetchEvaluationSummary,
   fetchSurveyResponses,
   fetchSurveySummary,
+  runEvaluationCase,
 } from '../api/monitoring';
 import { MonitoringLayout } from '../components/monitoring/MonitoringLayout';
 import {
@@ -20,7 +23,9 @@ import {
 import { IconCheck, IconEvaluation, IconRefresh } from '../components/monitoring/icons';
 import { useResource } from '../components/monitoring/useResource';
 import { formatDateTime } from '../utils/datetime';
+import { errorMessage } from '../utils/error';
 import { formatDecimal, formatInt as num, formatPercent as pct } from '../utils/number';
+import type { ExpectedInstance } from '../types/api';
 
 const REFRESH_MS = 60_000;
 
@@ -33,11 +38,62 @@ const LIMIT_OPTIONS = [
 
 type Tab = 'runs' | 'survey';
 
+const INPUT_CLS =
+  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-700 outline-hidden transition focus:border-usu';
+const LABEL_CLS = 'block text-[11px] font-semibold text-neutral-500';
+
+const EMPTY_FORM = {
+  code: '',
+  nim: '',
+  semester: '',
+  description: '',
+  expectedFeasible: true,
+  minSks: '',
+  maxSks: '',
+  tools: '',
+  courses: '',
+  scripted: '',
+  hidden: '',
+  instance: '',
+};
+
+/** Pecah textarea menjadi satu entri per baris (format expectedTools dan scriptedTurns backend). */
+function toLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** Pecah input koma menjadi daftar kode. */
+function toList(text: string): string[] {
+  return text
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Persen dari nilai 0..1, atau strip bila metrik belum tersedia. */
+function pctOrDash(value: number | null | undefined): string {
+  return value == null ? '-' : pct(value * 100);
+}
+
+/** Durasi singkat: milidetik di bawah 1 detik, selain itu detik. */
+function formatDuration(ms: number | null | undefined): string {
+  if (ms == null) return '-';
+  return ms < 1000 ? `${num(ms)} ms` : `${formatDecimal(ms / 1000)} dtk`;
+}
+
 export function EvaluationPage() {
   const [tab, setTab] = useState<Tab>('runs');
   const [limit, setLimit] = useState(100);
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [openSurvey, setOpenSurvey] = useState<string | null>(null);
+  const [showCaseForm, setShowCaseForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [savingCase, setSavingCase] = useState(false);
+  const [repeatByCase, setRepeatByCase] = useState<Record<string, number>>({});
+  const [runningCode, setRunningCode] = useState<string | null>(null);
 
   const resource = useResource(
     () =>
@@ -57,6 +113,51 @@ export function EvaluationPage() {
     [limit],
     REFRESH_MS,
   );
+
+  const submitCase = async () => {
+    setSavingCase(true);
+    try {
+      let expectedInstance: ExpectedInstance | null = null;
+      if (form.instance.trim()) {
+        expectedInstance = JSON.parse(form.instance) as ExpectedInstance;
+      }
+      await createEvaluationCase({
+        code: form.code.trim(),
+        nim: form.nim.trim(),
+        semester: Number(form.semester),
+        description: form.description.trim(),
+        expectedFeasible: form.expectedFeasible,
+        expectedMinSks: form.minSks.trim() ? Number(form.minSks) : null,
+        expectedMaxSks: form.maxSks.trim() ? Number(form.maxSks) : null,
+        expectedTools: toLines(form.tools),
+        expectedCourseCodes: toList(form.courses),
+        expectedInstance,
+        scriptedTurns: toLines(form.scripted),
+        hiddenConstraints: toList(form.hidden),
+      });
+      gooeyToast.success(`Case ${form.code.trim()} tersimpan.`);
+      setForm(EMPTY_FORM);
+      setShowCaseForm(false);
+      void resource.reload();
+    } catch (err) {
+      gooeyToast.error(errorMessage(err, 'Gagal menyimpan case evaluasi. Periksa kembali isian formulir.'));
+    } finally {
+      setSavingCase(false);
+    }
+  };
+
+  const runCase = async (code: string) => {
+    setRunningCode(code);
+    try {
+      await runEvaluationCase(code, repeatByCase[code] ?? 3);
+      gooeyToast.success(`Evaluasi ${code} selesai dijalankan.`);
+      void resource.reload();
+    } catch (err) {
+      gooeyToast.error(errorMessage(err, 'Gagal menjalankan evaluasi.'));
+    } finally {
+      setRunningCode(null);
+    }
+  };
 
   const d = resource.data;
   const summary = d?.summary;
@@ -100,6 +201,26 @@ export function EvaluationPage() {
         <StatTile label="Tool F1" value={pct((summary?.avgF1 ?? 0) * 100)} />
       </div>
 
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label="Argumen accuracy" value={pctOrDash(summary?.argAccuracyAvg)} />
+        <StatTile label="Instance accuracy" value={pctOrDash(summary?.instanceAccuracyAvg)} />
+        <StatTile
+          label="False-feasible rate"
+          value={pctOrDash(summary?.falseFeasibleRate)}
+          hint="Run diklaim layak padahal draf tidak valid"
+        />
+        <StatTile label="Akuisisi constraint" value={pctOrDash(summary?.acquisitionAvg)} />
+        <StatTile
+          label="Token rata-rata per run"
+          value={summary?.tokenAvg == null ? '-' : num(summary.tokenAvg)}
+          hint={
+            summary?.tokenStddev == null
+              ? undefined
+              : `simpangan baku ${num(summary.tokenStddev)}`
+          }
+        />
+      </div>
+
       <div className="mt-6 inline-flex rounded-full border border-neutral-200 bg-white p-1">
         {(
           [
@@ -122,6 +243,183 @@ export function EvaluationPage() {
 
       {tab === 'runs' ? (
         <>
+          <Card
+            className="mt-4"
+            title="Case evaluasi baru"
+            description="Isi skenario ground truth, lalu jalankan kapan saja lewat tombol Jalankan pada tabel di bawah."
+            action={
+              <ToolbarButton onClick={() => setShowCaseForm((open) => !open)}>
+                {showCaseForm ? 'Tutup formulir' : 'Tambah case'}
+              </ToolbarButton>
+            }
+          >
+            {!showCaseForm ? (
+              <p className="text-xs text-neutral-400">
+                Formulir tertutup. Klik Tambah case untuk membuat skenario baru.
+              </p>
+            ) : (
+              <form
+                className="grid gap-4 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitCase();
+                }}
+              >
+                <label className="block">
+                  <span className={LABEL_CLS}>Kode case</span>
+                  <input
+                    required
+                    className={INPUT_CLS}
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    placeholder="mis. SEM5-LAYAK-01"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>NIM mahasiswa</span>
+                  <input
+                    required
+                    className={INPUT_CLS}
+                    value={form.nim}
+                    onChange={(e) => setForm({ ...form, nim: e.target.value })}
+                    placeholder="mis. 230001"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>Semester</span>
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={14}
+                    className={INPUT_CLS}
+                    value={form.semester}
+                    onChange={(e) => setForm({ ...form, semester: e.target.value })}
+                    placeholder="mis. 5"
+                  />
+                </label>
+                <label className="flex items-end gap-2 pb-2">
+                  <input
+                    type="checkbox"
+                    checked={form.expectedFeasible}
+                    onChange={(e) =>
+                      setForm({ ...form, expectedFeasible: e.target.checked })
+                    }
+                  />
+                  <span className="text-xs font-semibold text-neutral-600">
+                    Hasil yang diharapkan layak (feasible)
+                  </span>
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className={LABEL_CLS}>Deskripsi skenario</span>
+                  <textarea
+                    required
+                    rows={2}
+                    className={INPUT_CLS}
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Jelaskan situasi mahasiswa pada skenario ini."
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>SKS minimum yang diharapkan</span>
+                  <input
+                    type="number"
+                    min={0}
+                    className={INPUT_CLS}
+                    value={form.minSks}
+                    onChange={(e) => setForm({ ...form, minSks: e.target.value })}
+                    placeholder="boleh kosong"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>SKS maksimum yang diharapkan</span>
+                  <input
+                    type="number"
+                    min={0}
+                    className={INPUT_CLS}
+                    value={form.maxSks}
+                    onChange={(e) => setForm({ ...form, maxSks: e.target.value })}
+                    placeholder="boleh kosong"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>Tool diharapkan (satu tool per baris)</span>
+                  <textarea
+                    rows={4}
+                    className={`${INPUT_CLS} font-mono`}
+                    value={form.tools}
+                    onChange={(e) => setForm({ ...form, tools: e.target.value })}
+                    placeholder={'getKhs\ngetKhs?semester=5\nsolveKrs'}
+                  />
+                  <span className="mt-1 block text-[10.5px] text-neutral-400">
+                    Nama tool saja, atau nama diikuti argumen wajib setelah tanda tanya.
+                  </span>
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>Mata kuliah diharapkan (pisahkan koma)</span>
+                  <textarea
+                    rows={4}
+                    className={`${INPUT_CLS} font-mono`}
+                    value={form.courses}
+                    onChange={(e) => setForm({ ...form, courses: e.target.value })}
+                    placeholder="ILK1111, ILK1112"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>Giliran naskah terjadwal (satu giliran per baris)</span>
+                  <textarea
+                    rows={3}
+                    className={INPUT_CLS}
+                    value={form.scripted}
+                    onChange={(e) => setForm({ ...form, scripted: e.target.value })}
+                    placeholder="Bantu isi KRS semester ini"
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL_CLS}>Batasan tersembunyi (pisahkan koma)</span>
+                  <textarea
+                    rows={3}
+                    className={INPUT_CLS}
+                    value={form.hidden}
+                    onChange={(e) => setForm({ ...form, hidden: e.target.value })}
+                    placeholder="mis. tidak bisa Selasa pagi"
+                  />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className={LABEL_CLS}>Instance diharapkan (JSON, boleh kosong)</span>
+                  <textarea
+                    rows={3}
+                    className={`${INPUT_CLS} font-mono`}
+                    value={form.instance}
+                    onChange={(e) => setForm({ ...form, instance: e.target.value })}
+                    placeholder={'{"requiredCodes":["ILK1111"],"targetSks":20}'}
+                  />
+                  <span className="mt-1 block text-[10.5px] text-neutral-400">
+                    Field yang boleh diisi: requiredCodes, excludedCodes, targetSks,
+                    mbkmMode, kom, interestProvided.
+                  </span>
+                </label>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={savingCase}
+                    className="rounded-lg bg-usu px-4 py-2 text-xs font-semibold text-white transition hover:bg-usu-dark disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {savingCase ? 'Menyimpan...' : 'Simpan case'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCaseForm(false)}
+                    className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-50"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            )}
+          </Card>
+
           <Card
             className="mt-4"
             title="Skenario ground truth"
@@ -147,7 +445,8 @@ export function EvaluationPage() {
                       <th className="px-3 py-2.5 text-center font-semibold">Rentang SKS</th>
                       <th className="px-3 py-2.5 font-semibold">Tool diharapkan</th>
                       <th className="px-3 py-2.5 font-semibold">Matkul diharapkan</th>
-                      <th className="px-5 py-2.5 font-semibold">Dibuat</th>
+                      <th className="px-3 py-2.5 font-semibold">Dibuat</th>
+                      <th className="px-5 py-2.5 font-semibold">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
@@ -195,8 +494,35 @@ export function EvaluationPage() {
                             )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-5 py-2 text-[10.5px] text-neutral-400">
+                        <td className="whitespace-nowrap px-3 py-2 text-[10.5px] text-neutral-400">
                           {item.createdAt ? formatDateTime(item.createdAt) : '-'}
+                        </td>
+                        <td className="px-5 py-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={1}
+                              max={5}
+                              title="Jumlah repetisi (maksimum 5)"
+                              aria-label={`Repetisi untuk case ${item.code}`}
+                              className="w-14 rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] text-neutral-700 outline-hidden focus:border-usu"
+                              value={repeatByCase[item.code] ?? 3}
+                              onChange={(e) =>
+                                setRepeatByCase({
+                                  ...repeatByCase,
+                                  [item.code]: Number(e.target.value),
+                                })
+                              }
+                            />
+                            <button
+                              type="button"
+                              disabled={runningCode === item.code}
+                              onClick={() => void runCase(item.code)}
+                              className="rounded-lg bg-usu px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-usu-dark disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {runningCode === item.code ? 'Berjalan...' : 'Jalankan'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -238,10 +564,17 @@ export function EvaluationPage() {
                         <span className="text-[11px] text-neutral-500">
                           {run.feasible ? 'layak' : 'tidak layak'} | {run.totalSks} SKS
                         </span>
-                        <span className="ml-auto flex items-center gap-3 text-[10.5px] text-neutral-500">
+                        <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-neutral-500">
                           <span>P {pct(run.precision * 100)}</span>
                           <span>R {pct(run.recall * 100)}</span>
                           <span>F1 {pct(run.f1 * 100)}</span>
+                          <span>ArgAcc {pctOrDash(run.argAccuracy)}</span>
+                          <span>InstAcc {pctOrDash(run.instanceAccuracy)}</span>
+                          <span>
+                            Valid {run.draftValid == null ? '-' : run.draftValid ? 'ya' : 'tidak'}
+                          </span>
+                          <span>Acq {pctOrDash(run.acquisitionScore)}</span>
+                          <span>{formatDuration(run.durationMs)}</span>
                           <span className="hidden w-32 text-right text-neutral-400 sm:inline">
                             {formatDateTime(run.timestamp)}
                           </span>
@@ -288,6 +621,28 @@ export function EvaluationPage() {
                             <span>
                               precision {formatDecimal(run.precision)} | recall{' '}
                               {formatDecimal(run.recall)} | F1 {formatDecimal(run.f1)}
+                            </span>
+                            <span>
+                              argumen {pctOrDash(run.argAccuracy)} | instance{' '}
+                              {pctOrDash(run.instanceAccuracy)}
+                            </span>
+                            <span>
+                              over {num(run.overActivation)} | under {num(run.underActivation)}
+                            </span>
+                            <span>
+                              draf valid{' '}
+                              {run.draftValid == null ? '-' : run.draftValid ? 'ya' : 'tidak'} |
+                              isu validator {num(run.validatorIssues)}
+                            </span>
+                            <span>
+                              akuisisi {pctOrDash(run.acquisitionScore)} | pertanyaan{' '}
+                              {num(run.questionsAsked)}
+                            </span>
+                            <span>
+                              durasi {formatDuration(run.durationMs)} | panggilan LLM{' '}
+                              {run.llmCalls == null ? '-' : num(run.llmCalls)} | tool{' '}
+                              {run.toolCalls == null ? '-' : num(run.toolCalls)} | token{' '}
+                              {run.totalTokens == null ? '-' : num(run.totalTokens)}
                             </span>
                           </div>
                           {run.notes && (

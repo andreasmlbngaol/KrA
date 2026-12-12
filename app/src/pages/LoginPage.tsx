@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../auth/AuthContext';
 
@@ -43,11 +43,11 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-usu to-usu-dark px-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-2xl border-t-4 border-gold bg-white p-7 shadow-xl"
+        className="w-full max-w-sm rounded-xl border-t-4 border-usu bg-white p-7 shadow-xl"
       >
         <div className="mb-6 text-center">
           <h1 className="text-2xl font-extrabold text-usu">KRS Assistant</h1>
-          <span className="mx-auto mt-2 block h-1 w-12 rounded-full bg-gold"></span>
+          <span className="mx-auto mt-2 block h-1 w-12 rounded-full bg-usu"></span>
           <p className="mt-2 text-sm text-neutral-500">Ilmu Komputer USU</p>
         </div>
 
@@ -96,6 +96,14 @@ export function LoginPage() {
           Saat ini password sama dengan NIM (mode pengembangan).
         </p>
       </form>
+      <div className="mt-4 text-center">
+        <Link
+          to="/monitoring"
+          className="text-xs font-medium text-neutral-500 underline-offset-2 transition hover:text-usu-dark hover:underline"
+        >
+          Monitoring peneliti
+        </Link>
+      </div>
     </div>
   );
 }

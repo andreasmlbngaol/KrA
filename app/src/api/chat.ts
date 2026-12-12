@@ -1,6 +1,6 @@
 import { http, API_BASE_URL, refreshAccessToken } from "./http";
 import { getAccessToken } from "../auth/tokenStorage";
-import type { ChatRequest } from "../types/api";
+import type { ChatHistoryTurn, ChatRequest } from "../types/api";
 
 /**
  * Wire shape of one NDJSON line from /agent/chat/stream. The web app parses the stream
@@ -24,6 +24,20 @@ export async function sendChatMessage(
   const { data } = await http.post<string>("/agent/chat", body, {
     responseType: "text",
     transformResponse: [(d) => d as string],
+  });
+  return data;
+}
+
+/**
+ * Riwayat satu sesi chat dari DB (urutan kronologis). Memakai client `http`
+ * yang sama dengan stream, sehingga header Authorization dan auto-refresh
+ * 401 ditangani interceptor seperti panggilan lain.
+ */
+export async function fetchChatSessionHistory(
+  sessionId: string,
+): Promise<ChatHistoryTurn[]> {
+  const { data } = await http.get<ChatHistoryTurn[]>("/agent/chat/history", {
+    params: { sessionId },
   });
   return data;
 }
@@ -71,7 +85,7 @@ export async function streamChatMessage(
 
     // Endpoint streaming memakai fetch mentah (perlu agar header Authorization
     // bisa disertakan pada ReadableStream), jadi ia TIDAK lewat interceptor axios.
-    // Maka tangani 401 di sini: segarkan access token lalu coba SEKALI lagi —
+    // Maka tangani 401 di sini: segarkan access token lalu coba SEKALI lagi -
     // menyamai perilaku auto-refresh milik http (axios).
     if (res.status === 401) {
       try {

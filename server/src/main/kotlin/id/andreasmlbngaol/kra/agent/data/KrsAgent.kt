@@ -1,7 +1,6 @@
 package id.andreasmlbngaol.kra.agent.data
 
 import ai.koog.agents.chatMemory.feature.ChatMemory
-import ai.koog.agents.chatMemory.feature.InMemoryChatHistoryProvider
 import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolRegistry
@@ -14,6 +13,7 @@ import id.andreasmlbngaol.kra.academic.domain.usecase.KrsValidationUseCase
 import id.andreasmlbngaol.kra.agent.data.observability.TokenUsageTracker
 import id.andreasmlbngaol.kra.agent.data.session.SessionTokenRegistry
 import id.andreasmlbngaol.kra.agent.domain.model.ToolCallStatus
+import id.andreasmlbngaol.kra.agent.domain.repository.ChatHistoryRepository
 import id.andreasmlbngaol.kra.agent.domain.model.TurnMetrics
 import id.andreasmlbngaol.kra.agent.data.tools.CourseToolSet
 import id.andreasmlbngaol.kra.agent.data.tools.KrsCspToolSet
@@ -41,7 +41,8 @@ class KrsAgent(
     private val krsUseCase: KrsUseCase,
     private val krsValidationUseCase: KrsValidationUseCase,
     private val tokenUsageTracker: TokenUsageTracker,
-    private val sessionTokens: SessionTokenRegistry
+    private val sessionTokens: SessionTokenRegistry,
+    private val chatHistoryRepository: ChatHistoryRepository
 ) {
 
     /**
@@ -70,7 +71,8 @@ class KrsAgent(
 
     /** Builds the system prompt: universal rules + the relevant semester flow file. */
     private fun buildSystemPrompt(semester: Int): String {
-        val flowFile = semesterFlowModules[semester]
+        // Semester 9+ staged snapshots follow the semester 6-8 flow instead of erroring.
+        val flowFile = semesterFlowModules[semester] ?: semesterFlowModules[8]
             ?: error("Semester $semester tidak valid (harus 1-8)")
         val modules = (universalModules + flowFile).joinToString(separator = "\n\n---\n\n") { module ->
             KrsAgent::class.java.getResourceAsStream("/prompt/$module")
@@ -98,7 +100,8 @@ class KrsAgent(
 
     // Shared across requests so per-session memory survives even though the agent instance
     // is rebuilt for every message (to inject the step/tool reporter into handleEvents).
-    private val chatHistoryProvider = InMemoryChatHistoryProvider()
+    // Preloads persisted turns from the database when memory for a session is still empty.
+    private val chatHistoryProvider = DbPreloadingChatHistoryProvider(chatHistoryRepository)
 
     /** Builds an agent instance for a SINGLE chat request. */
     private fun buildAgent(
@@ -199,8 +202,10 @@ class KrsAgent(
         semester: Int,
         metrics: TurnMetrics = TurnMetrics(),
         onStep: (String) -> Unit = {},
-        onDraftSaved: () -> Unit = {}
+        onDraftSaved: () -> Unit = {},
+        nim: String? = null
     ): String {
+        if (nim != null) chatHistoryProvider.preload(nim, sessionId)
         val agent = buildAgent(
             systemPrompt = buildSystemPrompt(semester),
             metrics = metrics,

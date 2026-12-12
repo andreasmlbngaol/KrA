@@ -4,5 +4,6 @@ package id.andreasmlbngaol.kra.academic.domain.model
 data class Student(
     val nim: String,
     val name: String,
-    val semester: Int
+    val semester: Int,
+    val passwordHash: String? = null
 )

@@ -5,6 +5,7 @@ import id.andreasmlbngaol.kra.agent.data.repository.jpa.ChatHistoryJpaRepository
 import id.andreasmlbngaol.kra.agent.domain.model.ChatLogEntry
 import id.andreasmlbngaol.kra.agent.domain.model.TurnMetrics
 import id.andreasmlbngaol.kra.agent.domain.repository.ChatHistoryRepository
+import id.andreasmlbngaol.kra.agent.domain.repository.ChatHistoryTurn
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Limit
@@ -110,6 +111,19 @@ class ChatHistoryRepositoryImpl(
             }
         } catch (e: Exception) {
             log.warn("Gagal membaca chat history dari PostgreSQL: {}", e.message)
+            emptyList()
+        }
+    }
+
+    @Transactional(readOnly = true)
+    override fun listBySession(nim: String, sessionId: String, limit: Int): List<ChatHistoryTurn> {
+        val capped = limit.coerceIn(1, 1000)
+        return try {
+            repo.findByNimAndSessionIdOrderByTsAsc(nim, sessionId)
+                .takeLast(capped)
+                .map { ChatHistoryTurn(it.request, it.response, it.ts, it.status) }
+        } catch (e: Exception) {
+            log.warn("Gagal membaca histori sesi dari PostgreSQL: {}", e.message)
             emptyList()
         }
     }

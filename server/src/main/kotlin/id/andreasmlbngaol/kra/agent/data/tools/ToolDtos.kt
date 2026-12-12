@@ -111,7 +111,11 @@ data class CourseDto(
      * Only filled by `getRemainingMandatoryCourses`: 1 + number of still-unpassed mandatory
      * courses that transitively require this one. Higher means "repeat this first".
      */
-    val importance: Int? = null
+    val importance: Int? = null,
+    /** Only filled by `getRemainingMandatoryCourses`: number of courses in [unlocks]. */
+    val unlocksCount: Int = 0,
+    /** Only filled by `getRemainingMandatoryCourses`: still-unpassed mandatory courses this course transitively unlocks. */
+    val unlocks: List<CourseRefDto> = emptyList()
 )
 
 @Serializable
@@ -127,7 +131,15 @@ data class CurriculumPackageItemDto(
     val courseName: String? = null,
     val sks: Int? = null,
     val type: CourseType? = null,
-    val lockType: LockType
+    val lockType: LockType,
+    /** Direct prerequisites of this course, resolved from the catalog when available. */
+    val prerequisites: List<CourseRefDto> = emptyList(),
+    /** 1 + number of still-unpassed mandatory courses this course transitively unlocks. */
+    val importance: Int = 1,
+    /** Number of courses in [unlocks]. */
+    val unlocksCount: Int = 0,
+    /** Still-unpassed mandatory courses transitively unlocked by this course. */
+    val unlocks: List<CourseRefDto> = emptyList()
 )
 
 @Serializable

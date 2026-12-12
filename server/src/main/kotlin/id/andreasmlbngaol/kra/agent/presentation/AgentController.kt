@@ -8,6 +8,7 @@ import id.andreasmlbngaol.kra.agent.domain.model.TurnMetrics
 import id.andreasmlbngaol.kra.agent.domain.repository.ChatHistoryRepository
 import id.andreasmlbngaol.kra.agent.domain.repository.ToolCallLogRepository
 import id.andreasmlbngaol.kra.agent.data.session.SessionTokenRegistry
+import id.andreasmlbngaol.kra.agent.presentation.dto.ChatHistoryTurnDto
 import id.andreasmlbngaol.kra.agent.presentation.dto.ChatRequest
 import id.andreasmlbngaol.kra.agent.presentation.dto.ChatStreamEvent
 import id.andreasmlbngaol.kra.core.enums.ChatStreamEventType
@@ -27,8 +28,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
@@ -76,7 +79,8 @@ class AgentController(
                     sessionId = request.sessionId,
                     semester = student.semester,
                     metrics = metrics,
-                    onStep = { steps.add(it) }
+                    onStep = { steps.add(it) },
+                    nim = nim
                 )
                 if (looksLikeRawProviderError(response)) {
                     logger.error("Agent mengembalikan error provider mentah: {}", response)
@@ -149,7 +153,8 @@ class AgentController(
                             },
                             onDraftSaved = {
                                 events.trySend(ChatStreamEvent(ChatStreamEventType.DRAFT_SAVED))
-                            }
+                            },
+                            nim = nim
                         )
                         if (looksLikeRawProviderError(response)) {
                             logger.error("Agent mengembalikan error provider mentah: {}", response)
@@ -220,6 +225,17 @@ class AgentController(
             .body(body)
     }
 
+    /** Persisted turns of the caller's own session, oldest first, to restore the chat UI. */
+    @GetMapping("/chat/history")
+    fun chatHistory(
+        @RequestParam sessionId: String,
+        @RequestParam(required = false, defaultValue = "100") limit: Int,
+        auth: Authentication
+    ): List<ChatHistoryTurnDto> =
+        chatHistory.listBySession(auth.name, sessionId, limit).map {
+            ChatHistoryTurnDto(it.request, it.response, it.ts.toString(), it.status)
+        }
+
     /** Records a chat turn plus its tool calls, computing the duration from [startedAt]. */
     private fun record(
         nim: String,
@@ -263,7 +279,7 @@ class AgentController(
 }
 
 /** Injects the session token as system context; the NIM itself never reaches the LLM. */
-private fun buildContextualMessage(sessionToken: String, message: String): String = buildString {
+internal fun buildContextualMessage(sessionToken: String, message: String): String = buildString {
     appendLine("[KONTEKS SISTEM TERVERIFIKASI - Token sesi mahasiswa: $sessionToken.")
     appendLine("Gunakan token ini sebagai argumen sessionToken pada SEMUA pemanggilan tool; JANGAN meminta NIM atau token ke mahasiswa.]")
     appendLine()
@@ -318,7 +334,7 @@ private fun extractQuestions(message: String): String {
  * message. When that happens, run one focused question-only turn and prepend its answer, so
  * the student always gets a direct reply before the draft.
  */
-private suspend fun ensureQuestionAnswered(
+internal suspend fun ensureQuestionAnswered(
     agent: KrsAgent,
     sessionToken: String,
     message: String,

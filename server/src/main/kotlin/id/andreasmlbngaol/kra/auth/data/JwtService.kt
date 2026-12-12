@@ -30,6 +30,9 @@ class JwtService(
     /** Refresh-token lifetime in seconds, used as the refresh cookie's Max-Age. */
     val refreshTokenExpirySeconds: Long get() = refreshTokenExpiryMs / 1000L
 
+    /** Monitoring-token lifetime in seconds (12 hours). */
+    val monitoringTokenExpirySeconds: Long = 12L * 60L * 60L
+
     /** Verifier for access tokens, used by the Spring Security filter. */
     val accessTokenVerifier: JWTVerifier = JWT.require(algorithm)
         .withIssuer(issuer)
@@ -41,6 +44,12 @@ class JwtService(
         .withIssuer(issuer)
         .withAudience(audience)
         .withClaim(CLAIM_TYPE, TYPE_REFRESH)
+        .build()
+
+    private val monitoringTokenVerifier: JWTVerifier = JWT.require(algorithm)
+        .withIssuer(issuer)
+        .withAudience(audience)
+        .withClaim(CLAIM_TYPE, TYPE_MONITORING)
         .build()
 
     /** Creates a signed short-lived access token carrying the student's NIM. */
@@ -68,10 +77,28 @@ class JwtService(
         null
     }
 
+    /** Creates a signed monitoring token, issued only after the monitoring password matches. */
+    fun generateMonitoringToken(): String = JWT.create()
+        .withIssuer(issuer)
+        .withAudience(audience)
+        .withClaim(CLAIM_NIM, "monitoring")
+        .withClaim(CLAIM_TYPE, TYPE_MONITORING)
+        .withExpiresAt(Date(System.currentTimeMillis() + monitoringTokenExpirySeconds * 1000L))
+        .sign(algorithm)
+
+    /** True when [token] is a valid, unexpired monitoring token. */
+    fun verifyMonitoringToken(token: String): Boolean = try {
+        monitoringTokenVerifier.verify(token)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     companion object {
         const val CLAIM_NIM = "nim"
         private const val CLAIM_TYPE = "type"
         private const val TYPE_ACCESS = "access"
         private const val TYPE_REFRESH = "refresh"
+        private const val TYPE_MONITORING = "monitoring"
     }
 }

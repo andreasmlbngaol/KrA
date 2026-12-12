@@ -49,10 +49,11 @@ class CourseUseCaseTest {
 
     private fun useCase(
         catalog: List<Course>,
-        khsRows: List<Khs>
+        khsRows: List<Khs>,
+        offered: List<Course> = catalog
     ): CourseUseCase = CourseUseCase(
         courseRepository = object : CourseRepository {
-            override fun getOfferedCourses(): List<Course> = catalog
+            override fun getOfferedCourses(): List<Course> = offered
             override fun getAllCourses(): List<Course> = catalog
             override fun getCourseByCode(code: String): Course? = catalog.firstOrNull { it.code == code }
             override fun getClassOfferings(courseCode: String): List<ClassOffering> = emptyList()
@@ -178,6 +179,16 @@ class CourseUseCaseTest {
         // mandatory courses, so its importance must not collapse to 1.
         assertEquals(3, info.score)
         assertEquals(listOf("ILK3105", "ILK3107"), info.unlockedCourses.map { it.code })
+    }
+
+    @Test
+    fun `D graded courses only return courses offered in the active term`() {
+        val catalog = listOf(course("ILK2203", 4), course("ILK2208", 4))
+        val khs = listOf(khs("ILK2203", Grade.D, 4), khs("ILK2208", Grade.D, 4))
+
+        val result = useCase(catalog, khs, offered = listOf(catalog[0])).getDGradedCourses("230001")
+
+        assertEquals(listOf("ILK2203"), result.map { it.code })
     }
 
     @Test

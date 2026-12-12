@@ -23,6 +23,11 @@ http.interceptors.request.use((config) => {
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`);
   }
+  const monitoringToken = sessionStorage.getItem('kra-monitoring-token');
+  const url = config.url ?? '';
+  if (monitoringToken && (url.includes('/dashboard') || url.includes('/evaluation'))) {
+    config.headers.set('X-Monitoring-Token', monitoringToken);
+  }
   return config;
 });
 
@@ -72,6 +77,21 @@ http.interceptors.response.use(
     const status = error.response?.status;
 
     if (!original || status !== 401 || original._retry) {
+      return Promise.reject(error);
+    }
+
+    const url = original.url ?? '';
+    const isSurveySubmit =
+      original.method?.toLowerCase() === 'post' && url.includes('/evaluation/survey');
+    const isMonitoringPath =
+      (url.includes('/dashboard') || url.includes('/evaluation')) && !isSurveySubmit;
+    if (isMonitoringPath) {
+      const monitoringToken = sessionStorage.getItem('kra-monitoring-token');
+      if (monitoringToken && !original.headers.get('X-Monitoring-Token')) {
+        original._retry = true;
+        original.headers.set('X-Monitoring-Token', monitoringToken);
+        return http(original);
+      }
       return Promise.reject(error);
     }
 

@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { label: 'Beranda', to: '/dashboard', icon: sv(<><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /></>) },
   { label: 'Kelola KRS', to: '/kelola-krs', icon: sv(<><path d="M9 5h6l1 2h3v12H5V7h3z" /><path d="M9 12h6" /></>) },
   { label: 'Informasi KHS', to: '/khs', icon: sv(<><path d="M6 3h9l3 3v15H6z" /><path d="M9 12h6M9 16h6" /></>) },
+  { label: 'Survei', to: '/survei', icon: sv(<><path d="M9 5h6l1 2h3v12H5V7h3z" /><path d="m9 15 2 2 4-4" /></>) },
 ];
 
 interface PortalLayoutProps {
@@ -56,7 +57,7 @@ export function PortalLayout({ children, periodLabel, studentName }: PortalLayou
   const navItems = (onNavigate?: () => void): ReactNode =>
     NAV.map((item) => {
       const active = item.to ? pathname === item.to : false;
-      const cls = `flex items-center gap-3 border-l-[3px] px-5 py-2.5 text-[13.5px] transition ${active ? 'border-usu bg-usu-light font-semibold text-usu-dark' : 'border-transparent text-neutral-600 hover:bg-neutral-50'}`;
+      const cls = `mx-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] transition ${active ? 'bg-usu-light font-semibold text-neutral-800' : 'text-neutral-600 hover:bg-neutral-50'}`;
       return item.to ? (
         <Link key={item.label} to={item.to} className={cls} onClick={onNavigate}>{item.icon}<span>{item.label}</span></Link>
       ) : (
@@ -65,14 +66,14 @@ export function PortalLayout({ children, periodLabel, studentName }: PortalLayou
     });
 
   return (
-    <div className="min-h-screen bg-neutral-100">
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 bg-linear-to-r from-usu to-usu-dark px-3 text-white shadow-sm sm:gap-3 sm:px-5">
+    <div className="min-h-screen bg-page">
+      <header className="satu-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-[#e2e2e2] px-3 text-[#063f35] sm:gap-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="Buka menu"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-white/15 md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-black/10 md:hidden"
           >
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
@@ -81,7 +82,7 @@ export function PortalLayout({ children, periodLabel, studentName }: PortalLayou
           </span>
           <span className="truncate text-sm font-bold tracking-wide sm:text-base">SATU MAHASISWA</span>
         </div>
-        <div className="hidden text-center text-xs leading-tight lg:block">
+        <div className="hidden text-center text-xs leading-tight text-[#063f35] lg:block">
           <div>{periodLabel ?? 'Portal Mahasiswa'}</div>
           <div className="font-semibold">{today}</div>
         </div>
@@ -95,7 +96,7 @@ export function PortalLayout({ children, periodLabel, studentName }: PortalLayou
               <span className="block font-normal text-neutral-500">{nim}</span>
             </span>
           </div>
-          <button type="button" onClick={logout} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-white/90 transition hover:bg-white/15 sm:px-3">Keluar</button>
+          <button type="button" onClick={logout} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#063f35] transition hover:bg-black/10 sm:px-3">Keluar</button>
         </div>
       </header>
 
@@ -115,14 +116,14 @@ export function PortalLayout({ children, periodLabel, studentName }: PortalLayou
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
             </div>
-            <nav className="flex flex-col py-2">{navItems(() => setMenuOpen(false))}</nav>
+            <nav className="flex flex-col gap-1 py-2">{navItems(() => setMenuOpen(false))}</nav>
           </aside>
         </div>
       )}
 
       <div className="flex">
         <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-neutral-200 bg-white py-2 md:block">
-          <nav className="flex flex-col">{navItems()}</nav>
+          <nav className="flex flex-col gap-1 py-1">{navItems()}</nav>
         </aside>
 
         <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-5 md:px-8 md:pt-6">

@@ -5,6 +5,7 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspAssignment
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspDiagnostic
+import id.andreasmlbngaol.kra.academic.domain.model.csp.CspOptionalFeasibility
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspRelaxation
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspSearchStats
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspSolution
@@ -30,8 +31,7 @@ class KrsCspToolSet(
     @LLMDescription(
         "Menyusun kombinasi KRS secara DETERMINISTIK dengan solver CSP (AC-3 + MAC + backtracking). " +
             "Ini SATU-SATUNYA sumber kombinasi mata kuliah dan kelas. JANGAN menyusun atau menebak kombinasi sendiri. " +
-            "Solver memilih kelas/KOM, menghindari bentrok jadwal, menegakkan prasyarat, kuota, batas SKS, jumlah matkul pilihan, " +
-            "dan aturan praktikum-butuh-teori. " +
+            "Solver memilih kelas/KOM, menghindari bentrok jadwal, menegakkan prasyarat, kuota, batas SKS, dan jumlah matkul pilihan. " +
             "requiredCourseCodes = matkul yang WAJIB masuk (wajib prodi + matkul ulang yang dipilih + matkul pilihan wajib). " +
             "optionalCourseCodes = kandidat tambahan yang boleh diambil bila kuota/jadwal memungkinkan. " +
             "excludedCourseCodes = matkul yang harus dihindari. " +
@@ -42,9 +42,14 @@ class KrsCspToolSet(
             "interestWeights = bobot minat 0..1 per kode matkul, format 'ILK3101:0.9,ILK3102:0.4' (boleh kosong). " +
             "maxAlternatives = jumlah alternatif yang diminta (0-3). " +
             "JSON {status, totalSks, maxSks, effectiveTargetSks, mkwuReservedSks, remainingSks, " +
-            "assignments:[{courseCode, courseName, sks, classOfferingId, classCode, day, startTime, endTime, room, komSwitched}], " +
+            "assignments:[{courseCode, courseName, sks, classOfferingId, classCode, day, startTime, endTime, room, komSwitched, lecturers}], " +
             "unassignedRequired, diagnostics:[{code, constraint, courseCodes, detail}], " +
-            "relaxations:[{action, courseCodes, gainSks, detail}], alternatives, search}. " +
+            "relaxations:[{action, courseCodes, gainSks, detail}], alternatives, search, optionalAssessment}. " +
+            "assignments.lecturers = daftar nama dosen kelas tersebut, pakai apa adanya bila ditampilkan. " +
+            "optionalAssessment = label kelayakan solver per kandidat opsional: IN_RECOMMENDED_DRAFT artinya sudah masuk draft utama; " +
+            "FITS_WITH_REQUIRED artinya bisa diambil bersama semua matkul wajib, masing-masing sendiri bukan sekaligus; " +
+            "DOES_NOT_FIT artinya tidak bisa diambil bersama matkul wajib, alasannya di reasonCode dan detail; " +
+            "UNCONFIRMED artinya belum terkonfirmasi karena pencarian solver belum tuntas. " +
             "status FEASIBLE = draft valid (pakai assignments apa adanya). Draft TIDAK harus penuh: jika unassignedRequired tidak kosong, " +
             "draft tetap sah. Sebutkan matkul yang belum bisa masuk beserta alasannya di diagnostics, lalu tawarkan simpan. " +
             "status INFEASIBLE = tidak ada satu pun matkul yang bisa ditempatkan; sampaikan diagnostics/relaxations, JANGAN mengarang kombinasi. " +
@@ -87,12 +92,12 @@ class KrsCspToolSet(
 
     @Tool
     @LLMDescription(
-        "Menghitung kapasitas SKS REALISTIS mahasiswa semester ini memakai solver CSP: " +
+        "Menghitung kapasitas SKS mahasiswa semester ini memakai solver CSP: " +
             "berapa SKS yang benar-benar bisa diambil setelah memperhitungkan bentrok jadwal, kuota kelas, KOM, dan sisa matkul wajib. " +
-            "Pakai ini SEBELUM menanyakan strategi (maksimalkan vs santai) agar angka yang disebut bukan tebakan. " +
+            "Pakai ini SEBELUM menanyakan strategi (memaksimalkan SKS vs mengikuti aturan prodi) agar angka yang disebut bukan tebakan. " +
             "JSON {maxSksByIp, mkwuReservedSks, theoreticalMaxSks, maxAchievableSks, requiredSks, bindingConstraints:[...], search}. " +
             "maxSksByIp = batas SKS dari IP; mkwuReservedSks = SKS yang disisihkan untuk MKWU; " +
-            "theoreticalMaxSks = kuota untuk draft (= maxSksByIp - mkwuReservedSks); maxAchievableSks = yang realistis; " +
+            "theoreticalMaxSks = kuota untuk draft (= maxSksByIp - mkwuReservedSks); maxAchievableSks = field internal saja, jangan tampilkan ke mahasiswa;" +
             "bindingConstraints menjelaskan apa yang membatasi (mis. SCHEDULE_CONFLICT, QUOTA, TOTAL_SKS)."
     )
     suspend fun getKrsCapacity(
@@ -133,7 +138,17 @@ class KrsCspToolSet(
         dSks = dSks,
         dRepeatMinSks = dRepeatMinSks,
         dRepeatCoveredSks = dRepeatCoveredSks,
+        optionalAssessment = optionalFeasibility.map { it.toDto() },
         search = stats.toDto()
+    )
+
+    private fun CspOptionalFeasibility.toDto() = CspOptionalFeasibilityDto(
+        courseCode = courseCode,
+        courseName = courseName,
+        sks = sks,
+        status = status,
+        reasonCode = reasonCode,
+        detail = detail
     )
 
     private fun CspAssignment.toDto() = CspAssignmentDto(
@@ -146,7 +161,8 @@ class KrsCspToolSet(
         startTime = offering.startTime,
         endTime = offering.endTime,
         room = offering.room,
-        komSwitched = komSwitched
+        komSwitched = komSwitched,
+        lecturers = offering.lecturers.map { it.name }
     )
 
     private fun CspDiagnostic.toDto() = CspDiagnosticDto(

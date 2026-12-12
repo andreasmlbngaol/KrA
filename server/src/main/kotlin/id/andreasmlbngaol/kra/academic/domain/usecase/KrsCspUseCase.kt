@@ -51,7 +51,7 @@ class KrsCspUseCase(
     /**
      * Capacity for a whole semester, assembling the candidate pool automatically:
      * remaining mandatory courses + this semester's elective group + eligible upper courses.
-     * Used by the "maksimalkan atau santai?" step, before the student picks anything.
+     * Used by the "memaksimalkan SKS atau mengikuti aturan prodi?" step, before the student picks anything.
      */
     fun capacityForSemester(
         nim: String,
@@ -125,20 +125,18 @@ class KrsCspUseCase(
             val course = courses[code]
 
             if (course == null) {
-                if (role == CourseRole.REQUIRED) {
-                    rejected += RejectedCourse(
-                        course = placeholder(code),
-                        code = CspDiagnosticCode.NO_AVAILABLE_CLASS,
-                        constraint = CspConstraintType.PARITY,
-                        detail = "Kode mata kuliah $code tidak ditemukan di katalog."
-                    )
-                }
+                rejected += RejectedCourse(
+                    course = placeholder(code),
+                    code = CspDiagnosticCode.NO_AVAILABLE_CLASS,
+                    constraint = CspConstraintType.PARITY,
+                    detail = "Kode mata kuliah $code tidak ditemukan di katalog."
+                )
                 return@forEach
             }
 
-            val rejection = unaryRejection(course, passedCodes, passedSks, catalog, candidateCodes)
+            val rejection = unaryRejection(course, passedCodes, passedSks)
             if (rejection != null) {
-                if (role == CourseRole.REQUIRED) rejected += rejection
+                rejected += rejection
                 return@forEach
             }
 
@@ -194,9 +192,7 @@ class KrsCspUseCase(
     private fun unaryRejection(
         course: id.andreasmlbngaol.kra.academic.domain.model.Course,
         passedCodes: Set<String>,
-        passedSks: Int,
-        catalog: List<id.andreasmlbngaol.kra.academic.domain.model.Course>,
-        candidateCodes: List<String>
+        passedSks: Int
     ): RejectedCourse? {
         if (course.minSks > passedSks) {
             return RejectedCourse(
@@ -214,17 +210,6 @@ class KrsCspUseCase(
                 constraint = CspConstraintType.PREREQUISITE,
                 detail = "${course.code} belum memenuhi prasyarat: ${missing.joinToString(", ")}."
             )
-        }
-        if (AcademicRules.requiresTheory(course, catalog, passedCodes)) {
-            val theory = AcademicRules.theoryOf(course, catalog)
-            if (theory != null && theory.code !in candidateCodes) {
-                return RejectedCourse(
-                    course = course,
-                    code = CspDiagnosticCode.PRACTICAL_THEORY_MISSING,
-                    constraint = CspConstraintType.PRACTICAL_PAIRING,
-                    detail = "${course.code} memerlukan teori ${theory.code} yang belum diambil."
-                )
-            }
         }
         return null
     }
@@ -260,7 +245,6 @@ class KrsCspUseCase(
         var count = 2 // QUOTA + SCHEDULE_CONFLICT selalu aktif
         if (courses.any { it.prerequisites.isNotEmpty() }) count++ // PREREQUISITE
         if (courses.any { it.minSks > 0 }) count++ // MIN_SKS
-        if (courses.any { AcademicRules.isPractical(it) }) count++ // PRACTICAL_PAIRING
         count++ // TOTAL_SKS
         if (requiredElectiveCount > 0) count++ // ELECTIVE_COUNT
         if (komLocked) count++ // KOM_CONSISTENCY

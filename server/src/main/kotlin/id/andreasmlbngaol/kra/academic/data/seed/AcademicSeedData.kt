@@ -412,6 +412,16 @@ val classSeedList: List<ClassData> = buildList {
         ClassData("USU1106", "B", Day.MONDAY, "08:00", "09.40", 40),
         ClassData("USU1108", "B", Day.MONDAY, "10.30", "12.10", 40),
     ))
+    // Dummy MKWU courses (portal-filled): classes exist so staged KHS rows can be seeded
+    // and their SKS counts as passed for minSks requirements. MKWU51 also gets an A class
+    // for the documented semester-6 repeat in the Andreas scenario.
+    addAll(listOf(
+        ClassData("MKWU31", "B", null, null, null, 40),
+        ClassData("MKWU32", "B", null, null, null, 40),
+        ClassData("MKWU41", "B", null, null, null, 40),
+        ClassData("MKWU51", "B", null, null, null, 40),
+        ClassData("MKWU51", "A", null, null, null, 40),
+    ))
     addAll(regularClasses("ILK1105", true,
         Day.FRIDAY, "08:00", "10:30",
         Day.FRIDAY, "13.50", "16.20",

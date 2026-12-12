@@ -1,6 +1,6 @@
 package id.andreasmlbngaol.kra.auth.presentation
 
-import id.andreasmlbngaol.kra.academic.domain.usecase.StudentUseCase
+import id.andreasmlbngaol.kra.academic.domain.repository.StudentRepository
 import id.andreasmlbngaol.kra.auth.data.JwtService
 import id.andreasmlbngaol.kra.auth.presentation.dto.LoginRequest
 import id.andreasmlbngaol.kra.auth.presentation.dto.TokenResponse
@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -31,8 +32,9 @@ private const val REFRESH_COOKIE_PATH = "/api/auth"
 @RestController
 @RequestMapping("/api/auth")
 class AuthController(
-    private val studentUseCase: StudentUseCase,
-    private val jwtService: JwtService
+    private val studentRepository: StudentRepository,
+    private val jwtService: JwtService,
+    private val passwordEncoder: PasswordEncoder
 ) {
     @PostMapping("/login")
     fun login(
@@ -43,10 +45,13 @@ class AuthController(
             return ResponseEntity.badRequest().body("NIM dan password tidak boleh kosong")
         }
 
-        val student = studentUseCase.getStudentByNim(request.nim)
-        // TODO: replace with password-hash verification from the Student.passwordHash column
-        if (student == null || request.password != request.nim) {
+        val student = studentRepository.getStudentByNim(request.nim)
+        if (student == null || !passwordMatches(student.passwordHash, student.nim, request.password)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("NIM atau password salah")
+        }
+        // Upgrade-on-login: re-hash legacy plaintext credentials before issuing tokens.
+        if (!isBcrypt(student.passwordHash)) {
+            studentRepository.updatePasswordHash(student.nim, passwordEncoder.encode(request.password)!!)
         }
 
         response.addCookie(refreshCookie(jwtService.generateRefreshToken(student.nim)))
@@ -80,6 +85,16 @@ class AuthController(
         response.addCookie(expiredRefreshCookie())
         return ResponseEntity.noContent().build()
     }
+
+    /** BCrypt hashes verify via the encoder; legacy rows fall back to plaintext, then NIM. */
+    private fun passwordMatches(stored: String?, nim: String, password: String): Boolean = when {
+        stored.isNullOrBlank() -> password == nim
+        isBcrypt(stored) -> passwordEncoder.matches(password, stored)
+        else -> password == stored
+    }
+
+    private fun isBcrypt(stored: String?): Boolean =
+        stored != null && (stored.startsWith("\$2a\$") || stored.startsWith("\$2b\$"))
 
     private fun refreshCookie(token: String) = Cookie(REFRESH_COOKIE_NAME, token).apply {
         isHttpOnly = true

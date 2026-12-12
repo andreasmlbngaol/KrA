@@ -12,4 +12,5 @@ export interface ChatMessageItem {
   role: ChatRole;
   content: string;
   isError?: boolean;
+  steps?: string[];
 }

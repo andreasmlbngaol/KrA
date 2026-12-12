@@ -32,6 +32,14 @@ export interface ChatStreamEvent {
   content?: string;
 }
 
+/** One persisted turn of a chat session, from GET /agent/chat/history. */
+export interface ChatHistoryTurn {
+  request: string;
+  response: string;
+  ts: string;
+  status: string;
+}
+
 // --- Dashboard (observability) ---
 export interface ChatHistoryEntry {
   id: string;
@@ -241,6 +249,16 @@ export interface CspStatsResponse {
 }
 
 // --- Monitoring: evaluation -------------------------------------------------
+/** Ground truth for one `solveKrs` invocation: arguments the agent should pass. */
+export interface ExpectedInstance {
+  requiredCodes?: string[] | null;
+  excludedCodes?: string[] | null;
+  targetSks?: number | null;
+  mbkmMode?: boolean | null;
+  kom?: string | null;
+  interestProvided?: boolean | null;
+}
+
 export interface EvaluationCase {
   code: string;
   nim: string;
@@ -253,6 +271,24 @@ export interface EvaluationCase {
   expectedCourseCodes: string[];
   active: boolean;
   createdAt: string | null;
+  expectedInstance: ExpectedInstance | null;
+  scriptedTurns: string[];
+  hiddenConstraints: string[];
+}
+
+export interface EvaluationCaseRequest {
+  code: string;
+  nim: string;
+  semester: number;
+  description: string;
+  expectedFeasible: boolean;
+  expectedMinSks: number | null;
+  expectedMaxSks: number | null;
+  expectedTools: string[];
+  expectedCourseCodes: string[];
+  expectedInstance: ExpectedInstance | null;
+  scriptedTurns: string[];
+  hiddenConstraints: string[];
 }
 
 export interface EvaluationCaseListResponse {
@@ -267,6 +303,15 @@ export interface EvaluationSummary {
   avgPrecision: number;
   avgRecall: number;
   avgF1: number;
+  argAccuracyAvg: number | null;
+  instanceAccuracyAvg: number | null;
+  falseFeasibleRate: number | null;
+  acquisitionAvg: number | null;
+  tokenAvg: number | null;
+  tokenStddev: number | null;
+  callAvg: number | null;
+  callStddev: number | null;
+  durationAvgMs: number | null;
 }
 
 export interface EvaluationRun {
@@ -282,6 +327,19 @@ export interface EvaluationRun {
   expectedTools: string[];
   actualTools: string[];
   notes: string | null;
+  argAccuracy: number | null;
+  instanceAccuracy: number | null;
+  overActivation: number;
+  underActivation: number;
+  draftValid: boolean | null;
+  systemClaimed: boolean;
+  validatorIssues: number;
+  acquisitionScore: number | null;
+  questionsAsked: number;
+  durationMs: number | null;
+  llmCalls: number | null;
+  toolCalls: number | null;
+  totalTokens: number | null;
 }
 
 export interface EvaluationRunListResponse {
@@ -318,5 +376,11 @@ export interface SurveyResponse {
 export interface SurveyResponseListResponse {
   count: number;
   responses: SurveyResponse[];
+}
+
+export interface SurveySubmitRequest {
+  nim: string;
+  instrument: string;
+  answers: Record<string, number>;
 }
 

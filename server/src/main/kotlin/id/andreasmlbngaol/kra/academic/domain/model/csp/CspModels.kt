@@ -2,6 +2,7 @@ package id.andreasmlbngaol.kra.academic.domain.model.csp
 
 import id.andreasmlbngaol.kra.academic.domain.model.ClassOffering
 import id.andreasmlbngaol.kra.academic.domain.model.Course
+import kotlinx.serialization.Serializable
 
 /**
  * Immutable description of one KRS problem instance.
@@ -115,6 +116,25 @@ data class CspSearchStats(
     }
 }
 
+/** Server-computed feasibility label for one optional candidate course. */
+@Serializable
+enum class CspOptionalStatus {
+    IN_RECOMMENDED_DRAFT,
+    FITS_WITH_REQUIRED,
+    DOES_NOT_FIT,
+    UNCONFIRMED
+}
+
+/** Feasibility assessment of one optional candidate, computed by the solver. */
+data class CspOptionalFeasibility(
+    val courseCode: String,
+    val courseName: String,
+    val sks: Int,
+    val status: CspOptionalStatus,
+    val reasonCode: CspDiagnosticCode? = null,
+    val detail: String
+)
+
 /** Full result of one solve. */
 data class CspSolution(
     val status: CspStatus,
@@ -135,7 +155,9 @@ data class CspSolution(
     /** SKS of D that must be repeated so at most 8 SKS of D remain. */
     val dRepeatMinSks: Int = 0,
     /** SKS of D actually repeated in this draft. */
-    val dRepeatCoveredSks: Int = 0
+    val dRepeatCoveredSks: Int = 0,
+    val optionalFeasibility: List<CspOptionalFeasibility> = emptyList(),
+    val searchComplete: Boolean = true
 ) {
     val feasible: Boolean get() = status == CspStatus.FEASIBLE
 }

@@ -21,5 +21,9 @@ class StudentEntity(
 
     /** Basis for posisi_angkatan (computed at query time, not stored). */
     @Column(name = "entry_year", nullable = false)
-    var entryYear: Int = 0
+    var entryYear: Int = 0,
+
+    /** BCrypt hash of the student's password; null for legacy rows not yet upgraded. */
+    @Column(name = "password_hash", length = 100)
+    var passwordHash: String? = null
 )

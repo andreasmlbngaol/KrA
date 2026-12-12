@@ -9,6 +9,8 @@ import id.andreasmlbngaol.kra.academic.domain.model.csp.CspConstraintType
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspDiagnostic
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspDiagnosticCode
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspObjective
+import id.andreasmlbngaol.kra.academic.domain.model.csp.CspOptionalFeasibility
+import id.andreasmlbngaol.kra.academic.domain.model.csp.CspOptionalStatus
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspProblem
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspRelaxation
 import id.andreasmlbngaol.kra.academic.domain.model.csp.CspRelaxationAction
@@ -32,7 +34,7 @@ import java.util.ArrayDeque
  * - Constraints:
  *     unary    prerequisite, min SKS, quota, KOM lock (preprocessed / domain-level)
  *     binary   no schedule overlap (TBD schedules never conflict)
- *     global   total SKS budget, exact elective count, practical-needs-theory, MBKM cap
+ *     global   total SKS budget, exact elective count, MBKM cap
  *
  * Algorithm
  * ---------
@@ -58,6 +60,9 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
 
         if (best == null) {
             val (diagnostics, relaxations) = diagnose(problem)
+            val requiredCodesInf = problem.variables
+                .filter { it.role == CourseRole.REQUIRED }
+                .map { it.course.code }.toSet()
             return CspSolution(
                 status = CspStatus.INFEASIBLE,
                 objective = objective,
@@ -77,7 +82,12 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
                 stats = search.stats(elapsedMs),
                 dSks = problem.dSks,
                 dRepeatMinSks = problem.dRepeatMinSks,
-                dRepeatCoveredSks = 0
+                dRepeatCoveredSks = 0,
+                optionalFeasibility = orderOptionalFeasibility(
+                    problem,
+                    rejectedOptionalFeasibility(problem, requiredCodesInf)
+                ),
+                searchComplete = search.isComplete()
             )
         }
 
@@ -91,6 +101,61 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
         val dCovered = assignments
             .filter { it.course.code in problem.dRepeatCourseCodes }
             .sumOf { it.course.sks }
+
+        val requiredCodes = problem.variables
+            .filter { it.role == CourseRole.REQUIRED }
+            .map { it.course.code }.toSet()
+        val feasibleSet = search.feasibleWithRequiredCodes(requiredCodes)
+        val complete = search.isComplete()
+        val requiredOnlySks = assignments
+            .filter { it.course.code in requiredCodes }
+            .sumOf { it.course.sks }
+        val fromVariables = problem.variables
+            .filter { it.role == CourseRole.OPTIONAL }
+            .map { variable ->
+                val code = variable.course.code
+                when {
+                    code in placedCodes -> CspOptionalFeasibility(
+                        courseCode = code,
+                        courseName = variable.course.name,
+                        sks = variable.course.sks,
+                        status = CspOptionalStatus.IN_RECOMMENDED_DRAFT,
+                        detail = "Sudah masuk draft utama."
+                    )
+
+                    code in feasibleSet -> CspOptionalFeasibility(
+                        courseCode = code,
+                        courseName = variable.course.name,
+                        sks = variable.course.sks,
+                        status = CspOptionalStatus.FITS_WITH_REQUIRED,
+                        detail = "Bisa diambil bersama semua matkul wajib, masing-masing sendiri bukan sekaligus."
+                    )
+
+                    !complete -> CspOptionalFeasibility(
+                        courseCode = code,
+                        courseName = variable.course.name,
+                        sks = variable.course.sks,
+                        status = CspOptionalStatus.UNCONFIRMED,
+                        detail = "Belum terkonfirmasi, pencarian solver belum tuntas."
+                    )
+
+                    else -> {
+                        val diagnostic = explainUnplaced(problem, variable, requiredOnlySks)
+                        CspOptionalFeasibility(
+                            courseCode = code,
+                            courseName = variable.course.name,
+                            sks = variable.course.sks,
+                            status = CspOptionalStatus.DOES_NOT_FIT,
+                            reasonCode = diagnostic.code,
+                            detail = diagnostic.detail
+                        )
+                    }
+                }
+            }
+        val optionalFeasibility = orderOptionalFeasibility(
+            problem,
+            fromVariables + rejectedOptionalFeasibility(problem, requiredCodes)
+        )
 
         return CspSolution(
             status = CspStatus.FEASIBLE,
@@ -112,8 +177,46 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
             stats = search.stats(elapsedMs),
             dSks = problem.dSks,
             dRepeatMinSks = problem.dRepeatMinSks,
-            dRepeatCoveredSks = dCovered
+            dRepeatCoveredSks = dCovered,
+            optionalFeasibility = optionalFeasibility,
+            searchComplete = complete
         )
+    }
+
+    private fun rejectedOptionalFeasibility(
+        problem: CspProblem,
+        requiredCodes: Set<String>
+    ): List<CspOptionalFeasibility> =
+        problem.rejectedCourses
+            .filter {
+                it.course.code in problem.request.optionalCourseCodes &&
+                    it.course.code !in requiredCodes
+            }
+            .map {
+                CspOptionalFeasibility(
+                    courseCode = it.course.code,
+                    courseName = it.course.name,
+                    sks = it.course.sks,
+                    status = CspOptionalStatus.DOES_NOT_FIT,
+                    reasonCode = it.code,
+                    detail = it.detail
+                )
+            }
+
+    private fun orderOptionalFeasibility(
+        problem: CspProblem,
+        items: List<CspOptionalFeasibility>
+    ): List<CspOptionalFeasibility> {
+        val order = problem.request.optionalCourseCodes
+        return items.distinctBy { it.courseCode }
+            .withIndex()
+            .sortedWith(
+                compareBy<IndexedValue<CspOptionalFeasibility>>(
+                    { val index = order.indexOf(it.value.courseCode); if (index >= 0) index else Int.MAX_VALUE },
+                    { it.index }
+                )
+            )
+            .map { it.value }
     }
 
     /**
@@ -406,6 +509,19 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
             solutionsFound = solutionsFound
         )
 
+        fun isComplete(): Boolean = !stopped
+
+        fun feasibleWithRequiredCodes(requiredCodes: Set<String>): Set<String> {
+            val optionalCodes = problem.variables
+                .filter { it.role == CourseRole.OPTIONAL }
+                .map { it.course.code }.toSet()
+            return candidates
+                .filter { candidate -> requiredCodes.all { rc -> candidate.assignment.any { it.course.code == rc } } }
+                .flatMap { candidate -> candidate.assignment.map { it.course.code } }
+                .filter { it in optionalCodes }
+                .toSet()
+        }
+
         fun alternatives(best: Candidate): List<CspAlternative> {
             val limit = problem.request.maxAlternatives.coerceIn(0, 5)
             if (limit == 0) return emptyList()
@@ -571,8 +687,6 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
                 if (elected > problem.requiredElectiveCount) return
             }
 
-            if (!practicalPairingSatisfied(picked.map { it.first.course.code }.toSet())) return
-
             solutionsFound++
 
             val assignments = picked
@@ -611,16 +725,6 @@ class KrsCspSolver(private val nodeBudget: Int = 200_000) {
             candidates += Candidate(assignments, totalSks, score)
 
             if (objective == CspObjective.FEASIBILITY_ONLY) stopped = true
-        }
-
-        private fun practicalPairingSatisfied(selected: Set<String>): Boolean {
-            val practicals = selected.mapNotNull { byCode[it] }.filter { AcademicRules.isPractical(it.course) }
-            if (practicals.isEmpty()) return true
-            return practicals.all { practical ->
-                val theory = AcademicRules.theoryOf(practical.course, problem.catalog)
-                    ?: return@all true
-                theory.code in selected || theory.code in problem.passedCourseCodes
-            }
         }
 
         private fun snapshot(): Map<String, MutableList<ClassOffering?>> =

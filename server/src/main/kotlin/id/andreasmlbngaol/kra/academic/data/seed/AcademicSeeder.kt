@@ -22,6 +22,7 @@ import id.andreasmlbngaol.kra.core.enums.SemesterType
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -43,7 +44,8 @@ class AcademicSeeder(
     private val offerings: ClassOfferingJpaRepository,
     private val curriculum: CurriculumPackageJpaRepository,
     private val students: StudentJpaRepository,
-    private val khs: KhsJpaRepository
+    private val khs: KhsJpaRepository,
+    private val passwordEncoder: PasswordEncoder
 ) : ApplicationRunner {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -108,7 +110,7 @@ class AcademicSeeder(
         var index = 0
         for (term in allTerms) {
             val classData = classSeedList.filter {
-                it.courseCode == "ILK4202" || it.courseCode == "ILK4299" ||
+                it.courseCode == "ILK4202" || it.courseCode == "ILK4299" || it.courseCode == "MKWU51" ||
                     semesterTypeFor(it.courseCode) == term.semesterType
             }
             for (cls in classData) {
@@ -137,14 +139,31 @@ class AcademicSeeder(
     }
 
     private fun seedStudents() {
-        val all = user1Students + user2Students + user3Students + user4Students + user5Students
+        val all = user1Students + user2Students + user4Students + user5Students +
+            user6Students + user7Students + user8Students
         students.saveAll(
-            all.map { StudentEntity(it.nim, it.name, it.semester, 2000 + it.nim.take(2).toInt()) }
+            all.map {
+                StudentEntity(
+                    nim = it.nim,
+                    name = it.name,
+                    semester = it.semester,
+                    entryYear = 2000 + it.nim.take(2).toInt(),
+                    passwordHash = passwordEncoder.encode(it.nim)
+                )
+            }
         )
 
         // Test student for development (NIM 230001, password = NIM)
         if (!students.existsById("230001")) {
-            students.save(StudentEntity("230001", "Test Student", 1, 2023))
+            students.save(
+                StudentEntity(
+                    nim = "230001",
+                    name = "Test Student",
+                    semester = 1,
+                    entryYear = 2023,
+                    passwordHash = passwordEncoder.encode("230001")
+                )
+            )
         }
     }
 
@@ -155,7 +174,8 @@ class AcademicSeeder(
     }
 
     private fun seedKhs() {
-        val khsData = user1KhsData() + user2KhsData() + user3KhsData() + user4KhsData() + user5KhsData()
+        val khsData = user1KhsData() + user2KhsData() + user4KhsData() + user5KhsData() +
+            user6KhsData() + user7KhsData() + user8KhsData()
 
         val termCache = terms.findAll().associate { (it.year to it.semesterType) to it.id }
         val offeringCache = offerings.findAll().associate {
